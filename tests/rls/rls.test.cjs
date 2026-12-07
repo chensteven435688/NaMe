@@ -1,0 +1,330 @@
+// Authorization regression tests for NaMe's Supabase policies.
+//
+// Spins up a throwaway local Postgres cluster, applies supabase/*.sql in deployment order on top of
+// tests/rls/supabase-stubs.sql, seeds synthetic users, then runs each check AS the real API roles
+// (`anon`, `authenticated` + JWT claims). No privileged key is used for any check under test, and
+// nothing connects to the live project.
+//
+//   npm run test:rls                       # with the new hardening migration
+//   NAME_RLS_BASELINE=1 npm run test:rls   # without it, to see what the migration fixes
+//
+// Needs `initdb`, `pg_ctl` and `psql` (PostgreSQL 15+) on PATH. Skips if they are missing.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const root = path.resolve(__dirname, '..', '..');
+const baseline = process.env.NAME_RLS_BASELINE === '1';
+
+const MIGRATIONS = [
+  'schema.sql',
+  'newsletter.sql',
+  'exclusive-metas.sql',
+  'post-metas.sql',
+  'migration-profile.sql',
+  'migration-content-date.sql',
+  'migration-artists-type.sql',
+  'migration-submission-body-files.sql',
+  'migration-community-moderation.sql',
+  'grants.sql',
+  'admin-policies.sql',
+  'fix-post-policies.sql',
+  'migration-lock-profile-role.sql',
+  'migration-hide-profile-emails.sql',
+  'migration-security-hardening.sql',
+  'storage-avatars.sql',
+  'storage-community.sql',
+  'storage-posts.sql',
+  'storage-submissions.sql',
+  ...(baseline ? [] : ['migration-storage-moderation-hardening.sql']),
+];
+
+const A = '00000000-0000-4000-8000-00000000000a';
+const B = '00000000-0000-4000-8000-00000000000b';
+const ADMIN = '00000000-0000-4000-8000-0000000000ad';
+const HIDDEN = '10000000-0000-4000-8000-000000000001';
+const VISIBLE = '10000000-0000-4000-8000-000000000002';
+const SUB_A = '20000000-0000-4000-8000-000000000001';
+const POST = '30000000-0000-4000-8000-000000000001';
+const COMMENT_B = '40000000-0000-4000-8000-000000000001';
+const SUB_PREFIX = 'https://qmrjeljynsywqfisxygj.supabase.co/storage/v1/object/public/submissions/';
+const COMMUNITY_PREFIX = 'https://qmrjeljynsywqfisxygj.supabase.co/storage/v1/object/public/community-images/';
+
+// A fixed locale keeps Postgres from refusing to start under some macOS shell locales.
+const pgEnv = { ...process.env, LC_ALL: 'C', LANG: 'C' };
+const have = (bin) => spawnSync('which', [bin]).status === 0;
+const tools = ['initdb', 'pg_ctl', 'psql'].every(have);
+
+let dir;
+let socketDir;
+let port;
+
+function psql(sql) {
+  const r = spawnSync('psql', ['-h', socketDir, '-p', String(port), '-U', 'postgres', '-d', 'postgres',
+    '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'], {
+    input: `\\set VERBOSITY verbose\n${sql}`,
+    encoding: 'utf8',
+    env: pgEnv,
+  });
+  return { ok: r.status === 0, out: r.stdout.trim(), err: r.stderr.trim() };
+}
+
+function must(sql) {
+  const r = psql(sql);
+  if (!r.ok) throw new Error(r.err);
+  return r.out;
+}
+
+/** Runs `body` as `who` inside a transaction that is always rolled back. `after` runs as postgres. */
+function as(who, body, after = '') {
+  const claims = who === 'anon'
+    ? { role: 'anon' }
+    : { sub: who, role: 'authenticated' };
+  const role = who === 'anon' ? 'anon' : 'authenticated';
+  return psql(`begin;
+select set_config('request.jwt.claims', '${JSON.stringify(claims)}', true) \\g /dev/null
+set local role ${role};
+${body}
+${after ? `reset role;\n${after}` : ''}
+rollback;`);
+}
+
+const denied = (r, code = '42501') => {
+  assert.equal(r.ok, false, `expected an error, got success: ${r.out}`);
+  assert.match(r.err, new RegExp(`ERROR:\\s+${code}`), r.err);
+};
+const lines = (r) => { assert.ok(r.ok, r.err); return r.out ? r.out.split('\n') : []; };
+
+test.before(() => {
+  if (!tools) return;
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'name-rls-'));
+  socketDir = dir;
+  port = 20000 + Math.floor(Math.random() * 20000);
+  const data = path.join(dir, 'data');
+  let r = spawnSync('initdb', ['-D', data, '-U', 'postgres', '-A', 'trust', '--no-sync', '--locale=C', '-E', 'UTF8'], { encoding: 'utf8', env: pgEnv });
+  if (r.status !== 0) throw new Error(r.stderr);
+  r = spawnSync('pg_ctl', ['-D', data, '-l', path.join(dir, 'log'), '-w', '-o',
+    `-k ${socketDir} -p ${port} -c listen_addresses=''`, 'start'], { encoding: 'utf8', env: pgEnv });
+  if (r.status !== 0) throw new Error(r.stderr + fs.readFileSync(path.join(dir, 'log'), 'utf8'));
+
+  must(fs.readFileSync(path.join(__dirname, 'supabase-stubs.sql'), 'utf8'));
+  for (const file of MIGRATIONS) {
+    const res = psql(fs.readFileSync(path.join(root, 'supabase', file), 'utf8'));
+    if (!res.ok) throw new Error(`${file}: ${res.err}`);
+  }
+
+  // Synthetic data only. Triggers create the profiles; the admin role is seeded with the
+  // role-change guard disabled (the guard itself is tested below).
+  must(`
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('${A}', 'a@example.test', '{"display_name":"Member A"}'),
+  ('${B}', 'b@example.test', '{"display_name":"Member B"}'),
+  ('${ADMIN}', 'admin@example.test', '{"display_name":"Admin"}');
+alter table public.profiles disable trigger profiles_enforce_role_change;
+update public.profiles set role = 'admin' where id = '${ADMIN}';
+alter table public.profiles enable trigger profiles_enforce_role_change;
+
+insert into public.posts (id, slug, type, title, body) values ('${POST}', 'public-story', 'article', 'Public story', '<p>Hi</p>');
+insert into public.comments (id, post_id, user_id, body) values ('${COMMENT_B}', '${POST}', '${B}', 'B says hi');
+
+insert into public.community_posts (id, user_id, title, image_url, is_hidden) values
+  ('${HIDDEN}', '${A}', 'hidden by admin', '${COMMUNITY_PREFIX}${A}/hidden.jpg', true),
+  ('${VISIBLE}', '${A}', 'visible', '${COMMUNITY_PREFIX}${A}/visible.jpg', false);
+insert into public.community_comments (post_id, user_id, body) values ('${HIDDEN}', '${B}', 'comment on hidden post');
+insert into public.community_likes (post_id, user_id) values ('${HIDDEN}', '${B}');
+
+insert into public.submissions (id, user_id, title, medium, file_url, file_mime)
+  values ('${SUB_A}', '${A}', 'A pending work', 'photography', '${SUB_PREFIX}${A}/cover.jpg', 'image/jpeg');
+
+insert into public.newsletter_subscribers (email, source) values ('someone@example.test', 'subscribe_page');
+
+insert into storage.objects (bucket_id, name, owner) values
+  ('submissions', '${A}/cover.jpg', '${A}'),
+  ('submissions', '${B}/private-draft.pdf', '${B}'),
+  ('community-images', '${A}/hidden.jpg', '${A}'),
+  ('community-images', '${A}/visible.jpg', '${A}'),
+  ('post-images', 'covers/public.jpg', null);
+`);
+});
+
+test.after(() => {
+  if (!tools || !dir) return;
+  spawnSync('pg_ctl', ['-D', path.join(dir, 'data'), '-m', 'immediate', 'stop'], { env: pgEnv });
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const t = (name, fn) => test(name, { skip: tools ? false : 'initdb/pg_ctl/psql not on PATH' }, fn);
+const t2 = (name, fn) => test(`${name}${baseline ? ' [expected to FAIL in baseline]' : ''}`,
+  { skip: tools ? false : 'initdb/pg_ctl/psql not on PATH' }, fn);
+
+// ─── Profiles ───
+t('guest can read public profile fields but not emails', () => {
+  assert.equal(lines(as('anon', `select count(*) from public.profiles where display_name is not null;`))[0], '3');
+  denied(as('anon', 'select email from public.profiles;'));
+  denied(as(B, 'select email from public.profiles;'));
+});
+
+t('member A can edit own profile text; not role, email, or B\'s profile', () => {
+  assert.deepEqual(lines(as(A, `update public.profiles set display_name = 'A2' where id = '${A}' returning display_name;`)), ['A2']);
+  denied(as(A, `update public.profiles set role = 'admin' where id = '${A}';`));
+  denied(as(A, `update public.profiles set email = 'b@example.test' where id = '${A}';`));
+  const r = as(A, `update public.profiles set display_name = 'pwned' where id = '${B}';`,
+    `select display_name from public.profiles where id = '${B}';`);
+  assert.deepEqual(lines(r), ['Member B']);
+  assert.equal(lines(as(ADMIN, `select role from public.profiles where id = '${A}';`))[0], 'member');
+});
+
+// ─── Posts (intentionally public; admin-only writes) ───
+t('guest reads posts; members cannot create, edit, or delete them', () => {
+  assert.equal(lines(as('anon', 'select slug from public.posts;'))[0], 'public-story');
+  denied(as(A, `insert into public.posts (slug, type, title) values ('x', 'article', 'x');`));
+  assert.deepEqual(lines(as(A, `update public.posts set title = 'defaced' where id = '${POST}';`,
+    `select title from public.posts where id = '${POST}';`)), ['Public story']);
+  assert.deepEqual(lines(as(A, `delete from public.posts where id = '${POST}';`,
+    `select count(*) from public.posts;`)), ['1']);
+  assert.ok(as(ADMIN, `insert into public.posts (slug, type, title) values ('admin-post', 'article', 'ok');`).ok);
+});
+
+// ─── Comments ───
+t('members comment as themselves only and cannot delete others\' comments', () => {
+  assert.ok(as(A, `insert into public.comments (post_id, user_id, body) values ('${POST}', '${A}', 'mine');`).ok);
+  denied(as(A, `insert into public.comments (post_id, user_id, body) values ('${POST}', '${B}', 'forged');`));
+  denied(as('anon', `insert into public.comments (post_id, user_id, body) values ('${POST}', '${A}', 'anon');`));
+  assert.deepEqual(lines(as(A, `delete from public.comments where id = '${COMMENT_B}';`,
+    `select count(*) from public.comments where id = '${COMMENT_B}';`)), ['1']);
+  assert.ok(as(ADMIN, `delete from public.comments where id = '${COMMENT_B}';`).ok);
+});
+
+// ─── Submissions (private to author + admins) ───
+t('submissions are visible only to their author and admins', () => {
+  assert.deepEqual(lines(as(A, 'select title from public.submissions;')), ['A pending work']);
+  assert.deepEqual(lines(as(B, 'select title from public.submissions;')), []);
+  assert.deepEqual(lines(as('anon', 'select title from public.submissions;')), []);
+  assert.deepEqual(lines(as(ADMIN, 'select count(*) from public.submissions;')), ['1']);
+});
+
+t('members cannot change submission review state', () => {
+  assert.deepEqual(lines(as(A, `update public.submissions set status = 'published' where id = '${SUB_A}';`,
+    `select status from public.submissions where id = '${SUB_A}';`)), ['pending']);
+  assert.deepEqual(lines(as(B, `delete from public.submissions where id = '${SUB_A}';`,
+    `select count(*) from public.submissions;`)), ['1']);
+  denied(as(A, `insert into public.submissions (user_id, title, medium, file_url, status)
+    values ('${A}', 't', 'photography', '${SUB_PREFIX}${A}/x.jpg', 'published');`));
+});
+
+t('a normal submission with a gallery from the member\'s own folder is accepted', () => {
+  const r = as(A, `insert into public.submissions (user_id, title, medium, file_url, file_name, file_mime, body_files)
+    values ('${A}', 'ok', 'photography', '${SUB_PREFIX}${A}/c.jpg', 'c.jpg', 'image/jpeg',
+    '[{"url":"${SUB_PREFIX}${A}/g1.jpg","name":"g1.jpg","mime":"image/jpeg"}]') returning status;`);
+  assert.deepEqual(lines(r), ['pending']);
+});
+
+t2('submission gallery cannot reference another member\'s files or outside URLs', () => {
+  denied(as(A, `insert into public.submissions (user_id, title, medium, file_url, body_files)
+    values ('${A}', 't', 'photography', '${SUB_PREFIX}${A}/c.jpg',
+    '[{"url":"${SUB_PREFIX}${B}/private-draft.pdf","name":"x","mime":"image/jpeg"}]');`));
+  denied(as(A, `insert into public.submissions (user_id, title, medium, file_url, body_files)
+    values ('${A}', 't', 'photography', '${SUB_PREFIX}${A}/c.jpg',
+    '[{"url":"https://evil.example/x.jpg","name":"x","mime":"image/jpeg"}]');`));
+  denied(as(A, `insert into public.submissions (user_id, title, medium, file_url)
+    values ('${A}', 't', 'photography', '${SUB_PREFIX}${A}/../${B}/private-draft.pdf');`));
+});
+
+t2('submission medium is limited to the known list (blocks HTML reaching post meta)', () => {
+  denied(as(A, `insert into public.submissions (user_id, title, medium, file_url)
+    values ('${A}', 't', '<img src=x onerror=alert(1)>', '${SUB_PREFIX}${A}/c.jpg');`));
+});
+
+// ─── Community ───
+t('visible community posts stay public', () => {
+  assert.deepEqual(lines(as('anon', `select title from public.community_posts where id = '${VISIBLE}';`)), ['visible']);
+});
+
+t2('hidden community posts, their comments and likes are hidden from guests and other members', () => {
+  assert.deepEqual(lines(as('anon', `select title from public.community_posts where id = '${HIDDEN}';`)), []);
+  assert.deepEqual(lines(as(B, `select title from public.community_posts where id = '${HIDDEN}';`)), []);
+  assert.deepEqual(lines(as('anon', `select body from public.community_comments where post_id = '${HIDDEN}';`)), []);
+  assert.deepEqual(lines(as('anon', `select user_id from public.community_likes where post_id = '${HIDDEN}';`)), []);
+});
+
+t('author and admins still see a hidden community post', () => {
+  assert.equal(lines(as(A, `select count(*) from public.community_posts where id = '${HIDDEN}';`))[0], '1');
+  assert.equal(lines(as(ADMIN, `select count(*) from public.community_posts where id = '${HIDDEN}';`))[0], '1');
+});
+
+t('members cannot pin, unhide, edit, or delete others\' community posts', () => {
+  denied(as(A, `insert into public.community_posts (user_id, image_url, sort_order)
+    values ('${A}', '${COMMUNITY_PREFIX}${A}/n.jpg', 0);`));
+  denied(as(A, `insert into public.community_posts (user_id, image_url)
+    values ('${A}', 'https://evil.example/n.jpg');`));
+  assert.deepEqual(lines(as(A, `update public.community_posts set is_hidden = false where id = '${HIDDEN}';`,
+    `select is_hidden from public.community_posts where id = '${HIDDEN}';`)), ['t']);
+  assert.deepEqual(lines(as(B, `delete from public.community_posts where id = '${VISIBLE}';`,
+    `select count(*) from public.community_posts where id = '${VISIBLE}';`)), ['1']);
+  assert.ok(as(A, `insert into public.community_posts (user_id, image_url)
+    values ('${A}', '${COMMUNITY_PREFIX}${A}/new.jpg');`).ok);
+});
+
+// ─── Newsletter ───
+t('newsletter list is admin-only; guests can only add a normal signup', () => {
+  assert.deepEqual(lines(as('anon', 'select email from public.newsletter_subscribers;')), []);
+  assert.deepEqual(lines(as(A, 'select email from public.newsletter_subscribers;')), []);
+  assert.equal(lines(as(ADMIN, 'select count(*) from public.newsletter_subscribers;'))[0], '1');
+  denied(as('anon', `insert into public.newsletter_subscribers (email, source) values ('x@example.test', 'admin');`));
+  denied(as('anon', `insert into public.newsletter_subscribers (email, user_id) values ('x@example.test', '${A}');`));
+  assert.ok(as('anon', `insert into public.newsletter_subscribers (email) values ('new@example.test');`).ok);
+});
+
+// ─── Privileged functions ───
+t('admin RPCs reject guests and members', () => {
+  denied(as('anon', `select public.admin_delete_user('${B}');`));
+  const r = as(A, `select public.admin_delete_user('${B}');`);
+  assert.equal(r.ok, false);
+  assert.match(r.err, /Not allowed/);
+  assert.equal(must(`select count(*) from auth.users where id = '${B}';`), '1');
+  denied(as(A, 'select * from public.admin_list_profiles();'));
+  denied(as(A, `select * from public.admin_profile_emails(array['${B}']::uuid[]);`));
+  denied(as('anon', 'select * from public.admin_list_profiles();'));
+  assert.equal(lines(as(ADMIN, `select email from public.admin_profile_emails(array['${B}']::uuid[]);`))[0], 'b@example.test');
+});
+
+// ─── Storage ───
+t2('guests and other members cannot list private submission files', () => {
+  assert.deepEqual(lines(as('anon', `select name from storage.objects where bucket_id = 'submissions';`)), []);
+  assert.deepEqual(lines(as(B, `select name from storage.objects where bucket_id = 'submissions' and name like '${A}/%';`)), []);
+  assert.deepEqual(lines(as(A, `select name from storage.objects where bucket_id = 'submissions' and name like '${B}/%';`)), []);
+});
+
+t2('submission owners and admins can still list / delete their files', () => {
+  assert.deepEqual(lines(as(A, `select name from storage.objects where bucket_id = 'submissions';`)), [`${A}/cover.jpg`]);
+  assert.equal(lines(as(ADMIN, `select count(*) from storage.objects where bucket_id = 'submissions';`))[0], '2');
+  assert.deepEqual(lines(as(ADMIN, `delete from storage.objects where bucket_id = 'submissions' and name = '${B}/private-draft.pdf' returning name;`)),
+    [`${B}/private-draft.pdf`]);
+});
+
+t2('guests cannot enumerate community images (including hidden posts\')', () => {
+  assert.deepEqual(lines(as('anon', `select name from storage.objects where bucket_id = 'community-images';`)), []);
+});
+
+t('members upload only into their own folder and delete only their own files', () => {
+  denied(as(A, `insert into storage.objects (bucket_id, name, owner) values ('submissions', '${B}/planted.jpg', '${A}');`));
+  denied(as(A, `insert into storage.objects (bucket_id, name, owner) values ('post-images', 'covers/x.jpg', '${A}');`));
+  assert.ok(as(A, `insert into storage.objects (bucket_id, name, owner) values ('submissions', '${A}/new.jpg', '${A}');`).ok);
+  assert.deepEqual(lines(as(B, `delete from storage.objects where bucket_id = 'community-images' and name = '${A}/visible.jpg';`,
+    `select count(*) from storage.objects where name = '${A}/visible.jpg';`)), ['1']);
+  assert.deepEqual(lines(as(A, `delete from storage.objects where bucket_id = 'community-images' and name = '${A}/visible.jpg' returning name;`)),
+    [`${A}/visible.jpg`]);
+});
+
+t2('buckets only accept media MIME types', () => {
+  assert.deepEqual(lines(psql(`select id || '=' || array_to_string(allowed_mime_types, ',') from storage.buckets order by id;`)), [
+    'avatars=image/*',
+    'community-images=image/*',
+    'post-images=image/*',
+    'submissions=image/*,application/pdf,video/*',
+  ]);
+});

@@ -38,6 +38,22 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.join(__dirname, "..");
 const uploadsDir = path.join(__dirname, "uploads");
 
+const KNOWN_PLACEHOLDER_SECRETS = new Set([
+  "change-me-to-a-long-random-string-in-production",
+  "your-long-random-secret",
+  "dev-only-change-in-production-32chars!",
+]);
+if (process.env.NODE_ENV === "production") {
+  // This API is meant for local development. Refuse to run in production with settings that
+  // let anyone forge a session (known secret) or skip login entirely (bypass).
+  const secret = process.env.JWT_SECRET || "";
+  if (secret.length < 32 || KNOWN_PLACEHOLDER_SECRETS.has(secret)) {
+    throw new Error("JWT_SECRET must be a unique random value of at least 32 characters in production.");
+  }
+  if (process.env.DEV_BYPASS_AUTH === "true") {
+    throw new Error("DEV_BYPASS_AUTH must not be enabled in production.");
+  }
+}
 if (!process.env.JWT_SECRET) {
   console.warn("Warning: JWT_SECRET not set. Using dev default.");
   process.env.JWT_SECRET = "dev-only-change-in-production-32chars!";

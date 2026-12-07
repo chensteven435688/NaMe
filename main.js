@@ -91,10 +91,13 @@ function atelierSource() {
   }));
 }
 
+// DOMParser documents are inert: unlike a detached <div>, they never load images or fire onerror.
+function inertText(html) {
+  return new DOMParser().parseFromString(String(html || ""), "text/html").body.textContent || "";
+}
+
 function stripHtml(value) {
-  const node = document.createElement("div");
-  node.innerHTML = value || "";
-  return (node.textContent || "").replace(/\s+/g, " ").trim();
+  return inertText(value).replace(/\s+/g, " ").trim();
 }
 
 function clipText(value, max) {
@@ -104,9 +107,7 @@ function clipText(value, max) {
 }
 
 function storyLines(html) {
-  const node = document.createElement("div");
-  node.innerHTML = html || "";
-  return (node.textContent || "")
+  return inertText(html)
     .split(/\n/)
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean);

@@ -93,13 +93,19 @@ const NaMeInstagram = (function () {
     return NaMeI18n.t(NaMeI18n.getLang(), key);
   }
 
-  function safeImage(url) {
-    const raw = String(url ?? "").trim();
+  function safeImage(value) {
+    const raw = String(value ?? "").trim();
     if (!raw) return "";
-    if (/^(?:https?:|blob:|data:image\/)/i.test(raw)) return raw;
-    if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return "";
+    // Browsers drop tabs/newlines inside URLs ("java\tscript:"), so never pass control characters through.
+    if (/[\u0000-\u001F\u007F]/.test(raw)) return "";
     if (raw.startsWith("//")) return "";
-    return raw;
+    if (/^data:image\//i.test(raw)) return raw;
+    try {
+      const parsed = new URL(raw, location.href);
+      return ["http:", "https:", "blob:"].includes(parsed.protocol) ? raw : "";
+    } catch {
+      return "";
+    }
   }
 
   function captionExcerpt(post) {

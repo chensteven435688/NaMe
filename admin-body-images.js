@@ -21,8 +21,10 @@ const NaMeAdminBodyImages = (function () {
   }
 
   function imageHtml(url, alt = "") {
-    const safeAlt = alt.replace(/"/g, "&quot;");
-    return `<figure class="post__figure"><img src="${url}" alt="${safeAlt}" loading="lazy" /></figure>`;
+    const esc = NaMeAdmin.esc;
+    const src = NaMeAdmin.safeUrl(url);
+    if (!src) return "";
+    return `<figure class="post__figure"><img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" /></figure>`;
   }
 
   function extractGalleryUrls(textarea) {
