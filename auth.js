@@ -162,9 +162,15 @@ const NaMeAuth = (function () {
   function safeUrl(value) {
     const raw = String(value ?? "").trim();
     if (!raw) return "";
-    if (/^(?:https?:|blob:|data:image\/)/i.test(raw)) return raw;
-    if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return "";
-    return raw;
+    // Browsers drop tabs/newlines inside URLs ("java\tscript:"), so never pass control characters through.
+    if (/[\u0000-\u001F\u007F]/.test(raw)) return "";
+    if (/^data:image\//i.test(raw)) return raw;
+    try {
+      const parsed = new URL(raw, location.href);
+      return ["http:", "https:", "blob:"].includes(parsed.protocol) ? raw : "";
+    } catch {
+      return "";
+    }
   }
 
   function escUrlAttr(value) {
@@ -305,10 +311,12 @@ const NaMeAuth = (function () {
           if (url.origin === location.origin) {
             return url.pathname + url.search + url.hash;
           }
-        } else if (!/^[/\\]{2}/.test(ret)) {
-          // "//evil.com" and "/\evil.com" are browser-absolute URLs, not local paths.
+        } else if (!/[\u0000-\u001F\u007F\\]/.test(ret) && !/^\/\//.test(ret)) {
+          // Browsers strip tabs/newlines and treat "\" as "/", so "/\tevil.com" or "/\evil.com"
+          // would become "//evil.com" (another site). Reject those, then confirm the final origin.
           const path = ret.startsWith("/") ? ret : `/${ret}`;
-          return typeof NaMeBase !== "undefined" ? NaMeBase.path(path) : path;
+          const local = typeof NaMeBase !== "undefined" ? NaMeBase.path(path) : path;
+          if (new URL(local, location.origin).origin === location.origin) return local;
         }
       } catch {
         /* ignore */
@@ -1059,12 +1067,23 @@ const NaMeAuth = (function () {
     return body;
   }
 
-  function submissionStoragePath(fileUrl) {
-    if (!fileUrl) return null;
-    const marker = "/submissions/";
-    const idx = fileUrl.indexOf(marker);
-    if (idx === -1) return null;
-    return decodeURIComponent(fileUrl.slice(idx + marker.length));
+  const SUBMISSIONS_PUBLIC_PREFIX = `${
+    typeof NaMeSupabase !== "undefined" ? NaMeSupabase.getUrl() : ""
+  }/storage/v1/object/public/submissions/`;
+
+
+  function ownedSubmissionStoragePath(fileUrl, ownerId) {
+    if (!ownerId || typeof fileUrl !== "string") return null;
+    const prefix = `${SUBMISSIONS_PUBLIC_PREFIX}${ownerId}/`;
+    if (!fileUrl.startsWith(prefix)) return null;
+    let path;
+    try {
+      path = decodeURIComponent(fileUrl.slice(SUBMISSIONS_PUBLIC_PREFIX.length));
+    } catch {
+      return null;
+    }
+    if (!path.startsWith(`${ownerId}/`) || /(^|\/)\.\.(\/|$)|[?#\\]/.test(path)) return null;
+    return path;
   }
 
   /** Fills `row.profiles.email` via an admin-only RPC; emails stay blank if it is unavailable. */
@@ -1206,7 +1225,7 @@ const NaMeAuth = (function () {
       const sb = supabase();
       const { data: row, error: fetchError } = await sb
         .from("submissions")
-        .select("file_url, body_files")
+        .select("user_id, file_url, body_files")
         .eq("id", id)
         .single();
       if (fetchError) throw new Error(fetchError.message);
@@ -1214,11 +1233,14 @@ const NaMeAuth = (function () {
       const { error } = await sb.from("submissions").delete().eq("id", id);
       if (error) throw new Error(error.message);
 
+      // Only remove files inside the submitter's own folder: body_files is member-supplied,
+      // and an admin's delete must never reach another member's uploads.
       const paths = [];
-      const coverPath = submissionStoragePath(row?.file_url);
+      const ownPath = (url) => ownedSubmissionStoragePath(url, row?.user_id);
+      const coverPath = ownPath(row?.file_url);
       if (coverPath) paths.push(coverPath);
       for (const file of parseSubmissionBodyFiles(row?.body_files)) {
-        const bodyPath = submissionStoragePath(file.url);
+        const bodyPath = ownPath(file.url);
         if (bodyPath) paths.push(bodyPath);
       }
       if (paths.length) {

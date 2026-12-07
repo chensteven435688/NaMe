@@ -370,11 +370,38 @@ function storyLines(root) {
   return lines;
 }
 
+const STORY_BLOCKED_ELEMENTS =
+  "script, style, iframe, frame, frameset, object, embed, applet, form, input, button, textarea, select, " +
+  "meta, link, base, svg, math, template, noscript, portal";
+const STORY_URL_ATTRIBUTES = ["href", "src", "srcset", "action", "formaction", "poster", "data", "xlink:href", "background", "cite"];
+
+/** Post bodies are admin-written HTML; keep formatting but drop anything that can run script. */
+function sanitizeStoryDocument(doc) {
+  doc.querySelectorAll(STORY_BLOCKED_ELEMENTS).forEach((node) => node.remove());
+  doc.body.querySelectorAll("*").forEach((el) => {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith("on") || name === "srcdoc" || (name === "style" && /expression|url\s*\(\s*['"]?\s*javascript/i.test(attr.value))) {
+        el.removeAttribute(attr.name);
+      } else if (name === "srcset") {
+        const ok = attr.value.split(",").every((part) => safeMediaUrl(part.trim().split(/\s+/)[0]));
+        if (!ok) el.removeAttribute(attr.name);
+      } else if (STORY_URL_ATTRIBUTES.includes(name)) {
+        const value = attr.value.trim();
+        const isMailto = name === "href" && /^mailto:[^\u0000-\u001F\u007F]+$/i.test(value);
+        if (!isMailto && !safeMediaUrl(value)) el.removeAttribute(attr.name);
+      }
+    }
+    if (el.tagName === "A" && el.getAttribute("target") === "_blank") el.setAttribute("rel", "noopener noreferrer");
+  });
+  return doc;
+}
+
 function formatStoryCopy(html) {
   const source = String(html || "");
   if (!source.trim()) return "";
   const doc = new DOMParser().parseFromString(source, "text/html");
-  doc.querySelectorAll("script, style, iframe, object, embed").forEach((node) => node.remove());
+  sanitizeStoryDocument(doc);
   globalThis.NaMeMedia?.optimizeImages(doc.body, { width: 1200, sizes: "(max-width: 760px) 100vw, 760px" });
   const lines = storyLines(doc.body);
   if (!lines.some((line) => parseCreditLine(line))) return doc.body.innerHTML.trim();
@@ -773,12 +800,18 @@ function escapeAttr(s) {
 }
 
 /** Drops javascript:/vbscript: and other script-bearing schemes before a URL reaches src/poster. */
-function safeMediaUrl(url) {
-  const raw = String(url ?? "").trim();
+function safeMediaUrl(value) {
+  const raw = String(value ?? "").trim();
   if (!raw) return "";
-  if (/^(?:https?:|blob:|data:image\/)/i.test(raw)) return raw;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return "";
-  return raw;
+  // Browsers drop tabs/newlines inside URLs ("java\tscript:"), so never pass control characters through.
+  if (/[\u0000-\u001F\u007F]/.test(raw)) return "";
+  if (/^data:image\//i.test(raw)) return raw;
+  try {
+    const parsed = new URL(raw, location.href);
+    return ["http:", "https:", "blob:"].includes(parsed.protocol) ? raw : "";
+  } catch {
+    return "";
+  }
 }
 
 function formatTime(iso) {
