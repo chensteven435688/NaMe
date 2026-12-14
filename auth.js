@@ -914,7 +914,7 @@ const NaMeAuth = (function () {
         .order("created_at", { ascending: false });
       if (error) throw new Error(error.message);
 
-      const submissions = (data || []).map(mapSubmission);
+      const submissions = await withSignedSubmissionFiles(sb, (data || []).map(mapSubmission));
       return { submissions, stats: submissionStats(submissions) };
     }
 
@@ -978,6 +978,8 @@ const NaMeAuth = (function () {
           .from("submissions")
           .upload(objectPath, uploadFile, { contentType: uploadFile.type, upsert: false });
         if (uploadError) throw new Error(uploadError.message);
+        // The bucket is private: this URL only names the file (RLS checks its shape on insert).
+        // Viewers get signed links from withSignedSubmissionFiles().
         const { data: urlData } = sb.storage.from("submissions").getPublicUrl(objectPath);
         return {
           url: urlData.publicUrl,
@@ -1008,7 +1010,8 @@ const NaMeAuth = (function () {
         .single();
       if (error) throw new Error(error.message);
 
-      return { submission: mapSubmission(data) };
+      const [submission] = await withSignedSubmissionFiles(sb, [mapSubmission(data)]);
+      return { submission };
     }
 
     const outbound = new FormData();
@@ -1111,6 +1114,97 @@ const NaMeAuth = (function () {
     return path;
   }
 
+  /** Storage path inside the private `submissions` bucket, or null for any other URL. */
+  function submissionStoragePath(fileUrl) {
+    if (typeof fileUrl !== "string" || !fileUrl.startsWith(SUBMISSIONS_PUBLIC_PREFIX)) return null;
+    let path;
+    try {
+      path = decodeURIComponent(fileUrl.slice(SUBMISSIONS_PUBLIC_PREFIX.length));
+    } catch {
+      return null;
+    }
+    if (!path || /(^|\/)\.\.(\/|$)|[?#\\]/.test(path)) return null;
+    return path;
+  }
+
+  const SUBMISSION_LINK_SECONDS = 60 * 60;
+  const PUBLISHED_SUBMISSIONS_BUCKET = "published-submissions";
+
+  /**
+   * The `submissions` bucket is private, so the stored URLs only identify files. Swap them for
+   * short-lived signed links the current viewer is allowed to open (owner or admin, enforced by RLS).
+   */
+  async function withSignedSubmissionFiles(sb, submissions) {
+    const list = (submissions || []).filter(Boolean);
+    const paths = new Set();
+    for (const s of list) {
+      for (const url of [s.fileUrl, ...(s.bodyFiles || []).map((f) => f.url)]) {
+        const path = submissionStoragePath(url);
+        if (path) paths.add(path);
+      }
+    }
+    if (!paths.size) return submissions;
+
+    const { data, error } = await sb.storage
+      .from("submissions")
+      .createSignedUrls([...paths], SUBMISSION_LINK_SECONDS);
+    if (error) {
+      console.warn("NaMe: could not sign submission files", error.message);
+      return submissions;
+    }
+    const signed = new Map((data || []).filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
+    const sign = (url) => signed.get(submissionStoragePath(url)) || url;
+    for (const s of list) {
+      s.fileUrl = sign(s.fileUrl);
+      s.bodyFiles = (s.bodyFiles || []).map((f) => ({ ...f, url: sign(f.url) }));
+    }
+    return submissions;
+  }
+
+  /**
+   * Copies a submission's files from the private bucket into the public `published-submissions`
+   * bucket and returns a copy of the row that points at the public copies. Files outside the
+   * submitter's own folder are dropped.
+   */
+  async function copySubmissionFilesForPost(sb, row) {
+    const copied = new Map();
+    async function publish(url) {
+      const source = ownedSubmissionStoragePath(url, row.user_id);
+      if (!source) return null;
+      if (copied.has(source)) return copied.get(source);
+      const target = `${row.id}/${source.split("/").pop()}`;
+      const { error } = await sb.storage
+        .from("submissions")
+        .copy(source, target, { destinationBucket: PUBLISHED_SUBMISSIONS_BUCKET });
+      if (error && !/exist/i.test(error.message || "")) {
+        throw new Error(`Could not publish the submitted file: ${error.message}`);
+      }
+      const { data } = sb.storage.from(PUBLISHED_SUBMISSIONS_BUCKET).getPublicUrl(target);
+      copied.set(source, data.publicUrl);
+      return data.publicUrl;
+    }
+
+    const fileUrl = await publish(row.file_url);
+    if (!fileUrl) throw new Error("This submission's file is not in the member's folder.");
+    const bodyFiles = [];
+    for (const file of parseSubmissionBodyFiles(row.body_files)) {
+      const url = await publish(file.url);
+      if (url) bodyFiles.push({ ...file, url });
+    }
+    return { ...row, file_url: fileUrl, body_files: bodyFiles };
+  }
+
+  function publishedSubmissionStoragePath(url) {
+    const prefix = `${SUBMISSIONS_PUBLIC_PREFIX.replace(/submissions\/$/, "")}${PUBLISHED_SUBMISSIONS_BUCKET}/`;
+    if (typeof url !== "string" || !url.startsWith(prefix)) return null;
+    try {
+      const path = decodeURIComponent(url.slice(prefix.length).split(/[?#]/)[0]);
+      return path && !/(^|\/)\.\.(\/|$)/.test(path) ? path : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Fills `row.profiles.email` via an admin-only RPC; emails stay blank if it is unavailable. */
   async function attachAdminEmails(sb, rows) {
     const ids = [...new Set(rows.map((r) => r.user_id).filter(Boolean))];
@@ -1141,7 +1235,7 @@ const NaMeAuth = (function () {
       if (error) throw new Error(error.message);
 
       await attachAdminEmails(sb, data || []);
-      const submissions = (data || []).map(mapAdminSubmission);
+      const submissions = await withSignedSubmissionFiles(sb, (data || []).map(mapAdminSubmission));
       return { submissions, counts: submissionStatusCounts(submissions) };
     }
 
@@ -1169,7 +1263,8 @@ const NaMeAuth = (function () {
         .single();
       if (error) throw new Error(error.message);
 
-      return { submission: mapAdminSubmission(data) };
+      const [submission] = await withSignedSubmissionFiles(sb, [mapAdminSubmission(data)]);
+      return { submission };
     }
 
     return request(`/api/admin/submissions/${id}`, {
@@ -1199,6 +1294,8 @@ const NaMeAuth = (function () {
       const postType = allowedTypes.includes(type) ? type : "article";
       const isVideo = row.file_mime?.startsWith("video/");
       const isImage = row.file_mime?.startsWith("image/");
+      // Member uploads stay private; the post uses public copies made only at publish time.
+      const publicRow = await copySubmissionFilesForPost(sb, row);
       const slug = await uniquePostSlug(sb, row.title);
       const now = new Date().toISOString();
 
@@ -1209,9 +1306,9 @@ const NaMeAuth = (function () {
           type: postType,
           title: row.title,
           meta: meta || `${row.medium} — submission`,
-          image_url: isImage ? row.file_url : null,
-          body: buildPublishedPostBody(row),
-          video_url: isVideo ? row.file_url : null,
+          image_url: isImage ? publicRow.file_url : null,
+          body: buildPublishedPostBody(publicRow),
+          video_url: isVideo ? publicRow.file_url : null,
           section: section || "latest",
           featured: false,
           author_id: row.user_id,
@@ -1234,7 +1331,8 @@ const NaMeAuth = (function () {
         .single();
       if (subError) throw new Error(subError.message);
 
-      return { post, submission: mapAdminSubmission(submission) };
+      const [signedSubmission] = await withSignedSubmissionFiles(sb, [mapAdminSubmission(submission)]);
+      return { post, submission: signedSubmission };
     }
 
     return request(`/api/admin/submissions/${id}/publish`, {
@@ -1788,7 +1886,7 @@ const NaMeAuth = (function () {
       const sb = supabase();
       const { data: row, error: fetchError } = await sb
         .from("posts")
-        .select("image_url")
+        .select("image_url, video_url")
         .eq("id", id)
         .single();
       if (fetchError) throw new Error(fetchError.message);
@@ -1799,6 +1897,12 @@ const NaMeAuth = (function () {
       const storagePath = postImageStoragePath(row?.image_url);
       if (storagePath) {
         await sb.storage.from("post-images").remove([storagePath]);
+      }
+      const publishedPaths = [row?.image_url, row?.video_url]
+        .map(publishedSubmissionStoragePath)
+        .filter(Boolean);
+      if (publishedPaths.length) {
+        await sb.storage.from(PUBLISHED_SUBMISSIONS_BUCKET).remove(publishedPaths);
       }
 
       return { ok: true };
