@@ -1,2 +1,8 @@
-server/
-.git/
+# Not part of the website. Leading "/" = only the folder at the repository root.
+/server/
+/.git/
+# Database migrations, Edge Function source, tests and build scripts are for maintainers only.
+/supabase/
+/tests/
+/scripts/
+/REFRESH-NOTES.md
