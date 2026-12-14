@@ -40,7 +40,7 @@ const MIGRATIONS = [
   'storage-community.sql',
   'storage-posts.sql',
   'storage-submissions.sql',
-  ...(baseline ? [] : ['migration-storage-moderation-hardening.sql']),
+  ...(baseline ? [] : ['migration-storage-moderation-hardening.sql', 'migration-private-submissions.sql']),
 ];
 
 const A = '00000000-0000-4000-8000-00000000000a';
@@ -325,6 +325,28 @@ t2('buckets only accept media MIME types', () => {
     'avatars=image/*',
     'community-images=image/*',
     'post-images=image/*',
+    'published-submissions=image/*,application/pdf,video/*',
     'submissions=image/*,application/pdf,video/*',
   ]);
+});
+
+t2('member uploads are private; only published copies are public', () => {
+  assert.deepEqual(lines(psql(`select id || '=' || public from storage.buckets where id like '%submissions' order by id;`)), [
+    'published-submissions=true',
+    'submissions=false',
+  ]);
+});
+
+t2('only admins can add, list, or delete published submission files', () => {
+  must(`insert into storage.objects (bucket_id, name) values ('published-submissions', '${SUB_A}/cover.jpg');`);
+  denied(as(A, `insert into storage.objects (bucket_id, name, owner) values ('published-submissions', 'x/fake.jpg', '${A}');`));
+  denied(as('anon', `insert into storage.objects (bucket_id, name) values ('published-submissions', 'x/fake.jpg');`));
+  assert.deepEqual(lines(as('anon', `select name from storage.objects where bucket_id = 'published-submissions';`)), []);
+  assert.deepEqual(lines(as(A, `select name from storage.objects where bucket_id = 'published-submissions';`)), []);
+  assert.deepEqual(lines(as(A, `delete from storage.objects where bucket_id = 'published-submissions';`,
+    `select count(*) from storage.objects where bucket_id = 'published-submissions';`)), ['1']);
+  assert.deepEqual(lines(as(ADMIN, `select name from storage.objects where bucket_id = 'published-submissions';`)), [`${SUB_A}/cover.jpg`]);
+  assert.ok(as(ADMIN, `insert into storage.objects (bucket_id, name, owner) values ('published-submissions', '${SUB_A}/g1.jpg', '${ADMIN}');`).ok);
+  assert.deepEqual(lines(as(ADMIN, `delete from storage.objects where bucket_id = 'published-submissions' and name = '${SUB_A}/cover.jpg' returning name;`)),
+    [`${SUB_A}/cover.jpg`]);
 });
