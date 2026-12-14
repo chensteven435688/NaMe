@@ -65,6 +65,29 @@
     </div>
   </div>
 
+  <div id="admin-mfa" class="admin-gate na-gate is-hidden">
+    <div class="na-gate__card na-glass">
+      <a href="./" class="na-brand na-brand--gate"><span class="na-brand__mark" aria-hidden="true">N</span><span class="na-brand__text"><strong>NaMe</strong><small data-i18n="adminGateLabel">Editorial desk</small></span></a>
+      <h1 class="na-title" data-i18n="adminMfaTitle">Two-factor sign-in</h1>
+      <div id="admin-mfa-enroll" class="na-mfa__enroll" hidden>
+        <p class="na-gate__text" data-i18n="adminMfaEnrollIntro">Admin accounts need a code from an authenticator app. Scan this QR code with an app such as Google Authenticator, 1Password or Authy, then enter the 6-digit code it shows.</p>
+        <img id="admin-mfa-qr" class="na-mfa__qr" alt="" width="180" height="180" />
+        <p class="na-gate__hint"><span data-i18n="adminMfaSecretLabel">Can't scan it? Enter this key instead:</span> <code id="admin-mfa-secret" class="na-mfa__secret"></code></p>
+        <p class="na-gate__hint" data-i18n="adminMfaBackupTip">Add the same QR code to a second device or your password manager now, so losing your phone does not lock you out.</p>
+      </div>
+      <p id="admin-mfa-verify-intro" class="na-gate__text" data-i18n="adminMfaVerifyIntro" hidden>Enter the 6-digit code from your authenticator app.</p>
+      <form id="admin-mfa-form" class="na-mfa__form" autocomplete="off">
+        <label class="visually-hidden" for="admin-mfa-code" data-i18n="adminMfaCodeLabel">6-digit code</label>
+        <input id="admin-mfa-code" class="na-mfa__code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required />
+        <button type="submit" class="na-btn na-btn--dark" data-i18n="adminMfaVerifyBtn">Verify</button>
+      </form>
+      <p id="admin-mfa-status" class="na-gate__status" role="alert" hidden></p>
+      <div class="na-actions">
+        <button type="button" class="na-btn na-btn--light" id="admin-mfa-logout" data-i18n="adminLogout">Log out</button>
+      </div>
+    </div>
+  </div>
+
   <div id="admin-app" class="na-shell is-hidden">
     <aside class="na-sidebar na-glass" id="na-sidebar" aria-label="Admin">
       <div class="na-sidebar__top">
@@ -537,6 +560,7 @@
   <script src="instagram.js"></script>
   <script src="captcha.js"></script>
   <script src="auth.js"></script>
+  <script src="admin-mfa.js"></script>
   <script src="admin-common.js"></script>
   <script src="admin-body-images.js"></script>
   <script src="meta-combo.js"></script>

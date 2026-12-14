@@ -3140,8 +3140,13 @@ img.user-avatar {
 
 /* Hide gate + app until auth is checked — prevents flash on every admin page load */
 .page-admin #admin-gate,
+.page-admin #admin-mfa,
 .page-admin #admin-app {
   display: none !important;
+}
+
+.page-admin.admin-auth-checked #admin-mfa:not(.is-hidden) {
+  display: flex !important;
 }
 
 .page-admin.admin-auth-checked #admin-gate:not(.is-hidden) {

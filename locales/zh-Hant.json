@@ -568,5 +568,15 @@
   "naCommentsShort": "則留言",
   "naOnStory": "來自",
   "naReplyOnStory": "在故事中回覆",
-  "naInvalidImageUrl": "圖片網址無效"
+  "naInvalidImageUrl": "圖片網址無效",
+  "adminMfaTitle": "兩步驟驗證登入",
+  "adminMfaEnrollIntro": "管理員帳號需要驗證器應用程式產生的驗證碼。請用 Google Authenticator、1Password 或 Authy 等應用程式掃描此 QR 碼，然後輸入顯示的 6 位數驗證碼。",
+  "adminMfaSecretLabel": "無法掃描？請改為輸入此金鑰：",
+  "adminMfaBackupTip": "請現在就把同一個 QR 碼加入第二台裝置或密碼管理工具，這樣遺失手機也不會被鎖在外面。",
+  "adminMfaVerifyIntro": "請輸入驗證器應用程式中的 6 位數驗證碼。",
+  "adminMfaCodeLabel": "6 位數驗證碼",
+  "adminMfaVerifyBtn": "驗證",
+  "adminMfaCodeInvalid": "驗證碼無效。請檢查應用程式並輸入目前的 6 位數驗證碼。",
+  "adminMfaFailed": "兩步驟驗證失敗，請再試一次。",
+  "adminMfaUnavailable": "兩步驟驗證暫時無法使用。請重新整理頁面；若仍然如此，請檢查 Supabase 是否已啟用 TOTP。"
 }

@@ -495,30 +495,43 @@ const NaMeAdmin = (function () {
     document.body?.classList.toggle("admin-optimistic", isAdmin);
   }
 
+  /** True once an admin has passed two-factor (or two-factor does not apply here). */
+  function mfaReady() {
+    return typeof NaMeAdminMfa === "undefined" || NaMeAdminMfa.isSatisfied();
+  }
+
   function updateGate() {
     const bypass = typeof window !== "undefined" && window.NA_ME_DEV_BYPASS === true;
     const isAdmin = bypass || NaMeAuth.isAdmin();
+    const open = isAdmin && (bypass || mfaReady());
     document.getElementById("admin-gate")?.classList.toggle("is-hidden", isAdmin);
-    document.getElementById("admin-app")?.classList.toggle("is-hidden", !isAdmin);
+    document.getElementById("admin-app")?.classList.toggle("is-hidden", !open);
+    if (!isAdmin) document.getElementById("admin-mfa")?.classList.add("is-hidden");
 
-    if (isAdmin) {
+    if (open) {
       const user = NaMeAuth.getUser();
       const name = user?.displayName || user?.email || "";
       const label = document.getElementById("admin-user-label");
       if (label) label.textContent = name;
       const avatar = document.getElementById("na-user-initials");
       if (avatar) avatar.textContent = initials(name);
-    } else {
+    } else if (!isAdmin) {
       updateGateStatus();
     }
-    return isAdmin;
+    return open;
   }
 
-  function finishAuthCheck() {
+  async function finishAuthCheck() {
     document.body.classList.add("admin-auth-checked");
-    const isAdmin = updateGate();
-    setAdminSession(isAdmin);
-    return isAdmin;
+    const bypass = typeof window !== "undefined" && window.NA_ME_DEV_BYPASS === true;
+    const isAdmin = bypass || NaMeAuth.isAdmin();
+    if (typeof NaMeAdminMfa !== "undefined") {
+      if (!isAdmin) NaMeAdminMfa.reset();
+      else if (!bypass) await NaMeAdminMfa.ensure();
+    }
+    const open = updateGate();
+    setAdminSession(open);
+    return open;
   }
 
   async function init() {

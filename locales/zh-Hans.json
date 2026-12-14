@@ -568,5 +568,15 @@
   "naCommentsShort": "条评论",
   "naOnStory": "来自",
   "naReplyOnStory": "在故事中回复",
-  "naInvalidImageUrl": "图片网址无效"
+  "naInvalidImageUrl": "图片网址无效",
+  "adminMfaTitle": "两步验证登录",
+  "adminMfaEnrollIntro": "管理员账号需要验证器应用生成的验证码。请用 Google Authenticator、1Password 或 Authy 等应用扫描此二维码，然后输入显示的 6 位验证码。",
+  "adminMfaSecretLabel": "无法扫描？请改为输入此密钥：",
+  "adminMfaBackupTip": "请现在就把同一个二维码添加到第二台设备或密码管理器中，这样丢失手机也不会被锁在外面。",
+  "adminMfaVerifyIntro": "请输入验证器应用中的 6 位验证码。",
+  "adminMfaCodeLabel": "6 位验证码",
+  "adminMfaVerifyBtn": "验证",
+  "adminMfaCodeInvalid": "验证码无效。请检查应用并输入当前的 6 位验证码。",
+  "adminMfaFailed": "两步验证失败，请重试。",
+  "adminMfaUnavailable": "两步验证暂时不可用。请刷新页面；如果仍然如此，请检查 Supabase 中是否已启用 TOTP。"
 }

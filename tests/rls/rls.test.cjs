@@ -5,8 +5,8 @@
 // (`anon`, `authenticated` + JWT claims). No privileged key is used for any check under test, and
 // nothing connects to the live project.
 //
-//   npm run test:rls                       # with the new hardening migration
-//   NAME_RLS_BASELINE=1 npm run test:rls   # without it, to see what the migration fixes
+//   npm run test:rls                       # with the hardening migrations
+//   NAME_RLS_BASELINE=1 npm run test:rls   # without them, to see what they fix (t2 tests fail)
 //
 // Needs `initdb`, `pg_ctl` and `psql` (PostgreSQL 15+) on PATH. Skips if they are missing.
 
@@ -19,6 +19,14 @@ const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..', '..');
 const baseline = process.env.NAME_RLS_BASELINE === '1';
+
+// Hardening migrations, in deployment order. Tests for the protections they add use t2(), and the
+// baseline run leaves these files out so those tests show what each one fixes.
+const HARDENING = [
+  'migration-storage-moderation-hardening.sql',
+  'migration-private-submissions.sql',
+  'migration-admin-mfa.sql',
+];
 
 const MIGRATIONS = [
   'schema.sql',
@@ -40,7 +48,7 @@ const MIGRATIONS = [
   'storage-community.sql',
   'storage-posts.sql',
   'storage-submissions.sql',
-  ...(baseline ? [] : ['migration-storage-moderation-hardening.sql', 'migration-private-submissions.sql']),
+  ...(baseline ? [] : HARDENING),
 ];
 
 const A = '00000000-0000-4000-8000-00000000000a';
@@ -79,11 +87,17 @@ function must(sql) {
   return r.out;
 }
 
-/** Runs `body` as `who` inside a transaction that is always rolled back. `after` runs as postgres. */
+/**
+ * Runs `body` as `who` inside a transaction that is always rolled back. `after` runs as postgres.
+ * `who` is 'anon', a user id, or { id, aal }. Members sign in with a password only (aal1); the
+ * admin's session has passed two-factor (aal2) unless a test says otherwise.
+ */
 function as(who, body, after = '') {
+  const id = typeof who === 'object' ? who.id : who;
+  const aal = typeof who === 'object' ? who.aal : (id === ADMIN ? 'aal2' : 'aal1');
   const claims = who === 'anon'
     ? { role: 'anon' }
-    : { sub: who, role: 'authenticated' };
+    : { sub: id, role: 'authenticated', aal };
   const role = who === 'anon' ? 'anon' : 'authenticated';
   return psql(`begin;
 select set_config('request.jwt.claims', '${JSON.stringify(claims)}', true) \\g /dev/null
@@ -290,6 +304,45 @@ t('admin RPCs reject guests and members', () => {
   denied(as(A, `select * from public.admin_profile_emails(array['${B}']::uuid[]);`));
   denied(as('anon', 'select * from public.admin_list_profiles();'));
   assert.equal(lines(as(ADMIN, `select email from public.admin_profile_emails(array['${B}']::uuid[]);`))[0], 'b@example.test');
+});
+
+// ─── Admin two-factor ───
+const ADMIN_PASSWORD_ONLY = { id: ADMIN, aal: 'aal1' };
+
+t2('an admin signed in with a password only (aal1) has no admin powers', () => {
+  assert.deepEqual(lines(as(ADMIN_PASSWORD_ONLY, 'select public.is_admin();')), ['f']);
+  // Denied writes leave the data unchanged.
+  denied(as(ADMIN_PASSWORD_ONLY, `insert into public.posts (slug, type, title) values ('aal1-post', 'article', 'x');`));
+  assert.deepEqual(lines(as(ADMIN_PASSWORD_ONLY, `update public.posts set title = 'defaced' where id = '${POST}';`,
+    `select title from public.posts where id = '${POST}';`)), ['Public story']);
+  assert.deepEqual(lines(as(ADMIN_PASSWORD_ONLY, `delete from public.comments where id = '${COMMENT_B}';`,
+    `select count(*) from public.comments where id = '${COMMENT_B}';`)), ['1']);
+  assert.deepEqual(lines(as(ADMIN_PASSWORD_ONLY, `update public.submissions set status = 'published' where id = '${SUB_A}';`,
+    `select status from public.submissions where id = '${SUB_A}';`)), ['pending']);
+  assert.deepEqual(lines(as(ADMIN_PASSWORD_ONLY, `update public.profiles set role = 'admin' where id = '${A}';`,
+    `select role from public.profiles where id = '${A}';`)), ['member']);
+  const r = as(ADMIN_PASSWORD_ONLY, `select public.admin_delete_user('${B}');`);
+  assert.equal(r.ok, false);
+  assert.equal(must(`select count(*) from auth.users where id = '${B}';`), '1');
+  // Denied reads return nothing private.
+  denied(as(ADMIN_PASSWORD_ONLY, 'select * from public.admin_list_profiles();'));
+  denied(as(ADMIN_PASSWORD_ONLY, `select * from public.admin_profile_emails(array['${B}']::uuid[]);`));
+  assert.deepEqual(lines(as(ADMIN_PASSWORD_ONLY, 'select email from public.newsletter_subscribers;')), []);
+  assert.deepEqual(lines(as(ADMIN_PASSWORD_ONLY, 'select title from public.submissions;')), []);
+  assert.deepEqual(lines(as(ADMIN_PASSWORD_ONLY, `select title from public.community_posts where id = '${HIDDEN}';`)), []);
+  assert.deepEqual(lines(as(ADMIN_PASSWORD_ONLY, `select name from storage.objects where bucket_id = 'submissions';`)), []);
+  denied(as(ADMIN_PASSWORD_ONLY, `insert into storage.objects (bucket_id, name, owner) values ('post-images', 'covers/aal1.jpg', '${ADMIN}');`));
+});
+
+t('two-factor alone does not make a member an admin', () => {
+  assert.deepEqual(lines(as({ id: A, aal: 'aal2' }, 'select public.is_admin();')), ['f']);
+  assert.deepEqual(lines(as({ id: A, aal: 'aal2' }, 'select title from public.submissions;')), ['A pending work']);
+  assert.deepEqual(lines(as({ id: B, aal: 'aal2' }, 'select title from public.submissions;')), []);
+});
+
+t('an admin who passed two-factor (aal2) keeps admin powers', () => {
+  assert.deepEqual(lines(as(ADMIN, 'select public.is_admin();')), ['t']);
+  assert.deepEqual(lines(as(ADMIN, `update public.posts set title = 'Edited' where id = '${POST}' returning title;`)), ['Edited']);
 });
 
 // ─── Storage ───

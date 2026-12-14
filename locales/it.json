@@ -568,5 +568,15 @@
   "naCommentsShort": "commenti",
   "naOnStory": "Su",
   "naReplyOnStory": "Rispondi nella storia",
-  "naInvalidImageUrl": "URL immagine non valido"
+  "naInvalidImageUrl": "URL immagine non valido",
+  "adminMfaTitle": "Accesso a due fattori",
+  "adminMfaEnrollIntro": "Gli account admin richiedono un codice da un'app di autenticazione. Scansiona questo codice QR con un'app come Google Authenticator, 1Password o Authy, poi inserisci il codice a 6 cifre mostrato.",
+  "adminMfaSecretLabel": "Non riesci a scansionarlo? Inserisci invece questa chiave:",
+  "adminMfaBackupTip": "Aggiungi ora lo stesso codice QR a un secondo dispositivo o al tuo gestore di password, così perdere il telefono non ti chiuderà fuori.",
+  "adminMfaVerifyIntro": "Inserisci il codice a 6 cifre dalla tua app di autenticazione.",
+  "adminMfaCodeLabel": "Codice a 6 cifre",
+  "adminMfaVerifyBtn": "Verifica",
+  "adminMfaCodeInvalid": "Il codice non è valido. Controlla l'app e inserisci il codice a 6 cifre attuale.",
+  "adminMfaFailed": "Accesso a due fattori non riuscito. Riprova.",
+  "adminMfaUnavailable": "L'accesso a due fattori non è disponibile ora. Ricarica la pagina; se continua, verifica che TOTP sia attivo in Supabase."
 }

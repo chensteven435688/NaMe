@@ -568,5 +568,15 @@
   "naCommentsShort": "comments",
   "naOnStory": "On",
   "naReplyOnStory": "Reply on story",
-  "naInvalidImageUrl": "Invalid image URL"
+  "naInvalidImageUrl": "Invalid image URL",
+  "adminMfaTitle": "Two-factor sign-in",
+  "adminMfaEnrollIntro": "Admin accounts need a code from an authenticator app. Scan this QR code with an app such as Google Authenticator, 1Password or Authy, then enter the 6-digit code it shows.",
+  "adminMfaSecretLabel": "Can't scan it? Enter this key instead:",
+  "adminMfaBackupTip": "Add the same QR code to a second device or your password manager now, so losing your phone does not lock you out.",
+  "adminMfaVerifyIntro": "Enter the 6-digit code from your authenticator app.",
+  "adminMfaCodeLabel": "6-digit code",
+  "adminMfaVerifyBtn": "Verify",
+  "adminMfaCodeInvalid": "That code didn't work. Check your app and enter the current 6-digit code.",
+  "adminMfaFailed": "Two-factor sign-in failed. Please try again.",
+  "adminMfaUnavailable": "Two-factor sign-in is unavailable right now. Reload the page; if it keeps happening, check that TOTP is enabled in Supabase."
 }
