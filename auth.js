@@ -505,7 +505,21 @@ const NaMeAuth = (function () {
       : `${window.location.origin}/auth/callback.html`;
   }
 
-  async function resendConfirmationEmail(email) {
+  /** Single-use Turnstile token for Supabase Auth, or undefined while CAPTCHA is switched off. */
+  async function captchaTokenFor(target) {
+    if (typeof NaMeCaptcha === "undefined" || !NaMeCaptcha.isEnabled()) return undefined;
+    try {
+      return await NaMeCaptcha.getToken(target);
+    } catch {
+      throw new Error(authT("authCaptchaFailed"));
+    }
+  }
+
+  function isCaptchaError(error) {
+    return /captcha/i.test(error?.message || "");
+  }
+
+  async function resendConfirmationEmail(email, { captchaTarget } = {}) {
     if (!email?.trim()) {
       throw new Error(authT("authResendNeedEmail"));
     }
@@ -513,16 +527,20 @@ const NaMeAuth = (function () {
       throw new Error("Email confirmation is only available on the live site.");
     }
     const sb = supabase();
+    const captchaToken = await captchaTokenFor(captchaTarget);
     const { error } = await sb.auth.resend({
       type: "signup",
       email: email.trim(),
-      options: { emailRedirectTo: getAuthRedirectUrl() },
+      options: { emailRedirectTo: getAuthRedirectUrl(), captchaToken },
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(isCaptchaError(error) ? authT("authCaptchaFailed") : error.message);
   }
 
   function mapSignUpError(error) {
     const msg = error?.message || "Registration failed. Please try again.";
+    if (isCaptchaError(error)) {
+      return authT("authCaptchaFailed");
+    }
     if (/rate limit/i.test(msg)) {
       return authT("authRateLimited");
     }
@@ -533,7 +551,7 @@ const NaMeAuth = (function () {
   }
 
   async function register(email, password, displayName, options = {}) {
-    const { subscribe = false } = options;
+    const { subscribe = false, captchaTarget } = options;
     if (!displayName?.trim()) {
       throw new Error("Display name required");
     }
@@ -543,6 +561,7 @@ const NaMeAuth = (function () {
 
     if (useSupabase()) {
       const sb = supabase();
+      const captchaToken = await captchaTokenFor(captchaTarget);
       const { data, error } = await sb.auth.signUp({
         email: email.trim(),
         password,
@@ -552,6 +571,7 @@ const NaMeAuth = (function () {
             newsletter_opt_in: !!subscribe,
           },
           emailRedirectTo: getAuthRedirectUrl(),
+          captchaToken,
         },
       });
       if (error) throw new Error(mapSignUpError(error));
@@ -575,14 +595,19 @@ const NaMeAuth = (function () {
     return { user: currentUser };
   }
 
-  async function login(email, password) {
+  async function login(email, password, { captchaTarget } = {}) {
     if (useSupabase()) {
       const sb = supabase();
+      const captchaToken = await captchaTokenFor(captchaTarget);
       const { data, error } = await sb.auth.signInWithPassword({
         email: email.trim(),
         password,
+        options: { captchaToken },
       });
       if (error) {
+        if (isCaptchaError(error)) {
+          throw new Error(authT("authCaptchaFailed"));
+        }
         if (/confirm/i.test(error.message)) {
           throw new Error(authT("authEmailNotConfirmed"));
         }
@@ -2942,7 +2967,7 @@ const NaMeAuth = (function () {
       }
       setSubmitLoading(submitBtn, true);
       try {
-        await login(email, password);
+        await login(email, password, { captchaTarget: form });
         updateAuthUI();
         completeAuthSuccess(form);
       } finally {
@@ -2966,7 +2991,10 @@ const NaMeAuth = (function () {
       const subscribe = !!form.querySelector("[data-register-subscribe]")?.checked;
       setSubmitLoading(submitBtn, true);
       try {
-        const result = await register(email, password, displayName, { subscribe });
+        const result = await register(email, password, displayName, {
+          subscribe,
+          captchaTarget: form,
+        });
         form.reset();
 
         if (isLoggedIn()) {
@@ -3145,7 +3173,7 @@ const NaMeAuth = (function () {
       ).trim();
       btn.disabled = true;
       try {
-        await resendConfirmationEmail(email);
+        await resendConfirmationEmail(email, { captchaTarget: wrap });
         showAuthMessage(authT("authResendSent"), "success");
       } catch (err) {
         showAuthError(err.message);

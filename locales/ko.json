@@ -403,6 +403,7 @@
   "authResendNeedEmail": "위에 이메일을 입력한 뒤 다시 보내기를 탭하세요.",
   "authEmailNotConfirmed": "먼저 이메일을 확인해 주세요. 받지 못했다면 아래에서 다시 보내세요.",
   "authRateLimited": "지금 가입 시도가 너무 많습니다. 약 한 시간 후 다시 시도하거나, 이미 등록했다면 로그인하세요.",
+  "authCaptchaFailed": "사람인지 확인하지 못했습니다. 다시 시도해 주세요.",
   "authAlreadyRegistered": "이미 등록된 이메일입니다. 대신 로그인하거나 비밀번호를 재설정하세요.",
   "registerCompletePageTitle": "이메일을 확인하세요 — NaMe Magazine",
   "registerCompletePageDescription": "보낸 이메일에서 NaMe Magazine 계정을 인증한 뒤 로그인하세요.",
