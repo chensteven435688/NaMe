@@ -27,6 +27,7 @@ const HARDENING = [
   'migration-private-submissions.sql',
   'migration-admin-mfa.sql',
   'migration-rate-limits.sql',
+  'migration-comment-integrity.sql',
 ];
 
 const MIGRATIONS = [
@@ -213,6 +214,51 @@ t('members comment as themselves only and cannot delete others\' comments', () =
   assert.deepEqual(lines(as(A, `delete from public.comments where id = '${COMMENT_B}';`,
     `select count(*) from public.comments where id = '${COMMENT_B}';`)), ['1']);
   assert.ok(as(ADMIN, `delete from public.comments where id = '${COMMENT_B}';`).ok);
+});
+
+// ─── Comment integrity ───
+const POST2 = '30000000-0000-4000-8000-000000000002';
+const asPostgres = (sql) => `reset role;\n${sql}\nset local role authenticated;`;
+
+t2('created_at is set by the server whatever the client sends', () => {
+  assert.deepEqual(lines(as(A, `
+insert into public.comments (post_id, user_id, body, created_at) values ('${POST}', '${A}', 'old', '2000-01-01') returning created_at = now();
+insert into public.comments (post_id, user_id, body, created_at) values ('${POST}', '${A}', 'future', '2999-01-01') returning created_at = now();
+insert into public.community_comments (post_id, user_id, body, created_at) values ('${VISIBLE}', '${A}', 'x', '2000-01-01') returning created_at = now();
+insert into public.community_posts (user_id, image_url, created_at) values ('${A}', '${COMMUNITY_PREFIX}${A}/t.jpg', '2999-01-01') returning created_at = now();`)),
+  ['t', 't', 't', 't']);
+});
+
+t2('updates cannot move created_at either (admins included)', () => {
+  const before = must(`select created_at from public.community_posts where id = '${VISIBLE}';`);
+  assert.deepEqual(lines(as(ADMIN, `update public.community_posts set created_at = '2999-01-01', sort_order = 1 where id = '${VISIBLE}' returning created_at::text, sort_order;`)),
+    [`${before}|1`]);
+});
+
+t2('a reply must be on the same post as its parent; the comment is not added', () => {
+  denied(as(A, `${asPostgres(`insert into public.posts (id, slug, type, title) values ('${POST2}', 'other-story', 'article', 'Other');`)}
+insert into public.comments (post_id, user_id, parent_id, body) values ('${POST2}', '${A}', '${COMMENT_B}', 'spliced');`), '23503');
+  assert.equal(must(`select count(*) from public.comments where user_id = '${A}';`), '0');
+});
+
+t('a reply on the same post is accepted', () => {
+  assert.deepEqual(lines(as(A, `insert into public.comments (post_id, user_id, parent_id, body) values ('${POST}', '${A}', '${COMMENT_B}', 'reply') returning body;`)), ['reply']);
+});
+
+t2('members cannot comment on or like a hidden community post; nothing is added', () => {
+  denied(as(B, `insert into public.community_comments (post_id, user_id, body) values ('${HIDDEN}', '${B}', 'sneaky');`));
+  denied(as(B, `${asPostgres(`delete from public.community_likes where post_id = '${HIDDEN}' and user_id = '${B}';`)}
+insert into public.community_likes (post_id, user_id) values ('${HIDDEN}', '${B}');`));
+  assert.equal(must(`select count(*) from public.community_comments where post_id = '${HIDDEN}';`), '1');
+  assert.equal(must(`select count(*) from public.community_likes where post_id = '${HIDDEN}';`), '1');
+});
+
+t('visible posts still take comments and likes; authors and admins can still use hidden ones', () => {
+  assert.ok(as(B, `insert into public.community_comments (post_id, user_id, body) values ('${VISIBLE}', '${B}', 'nice');
+    insert into public.community_likes (post_id, user_id) values ('${VISIBLE}', '${B}');`).ok);
+  assert.ok(as(A, `insert into public.community_comments (post_id, user_id, body) values ('${HIDDEN}', '${A}', 'my own');
+    insert into public.community_likes (post_id, user_id) values ('${HIDDEN}', '${A}');`).ok);
+  assert.ok(as(ADMIN, `insert into public.community_comments (post_id, user_id, body) values ('${HIDDEN}', '${ADMIN}', 'mod note');`).ok);
 });
 
 // ─── Submissions (private to author + admins) ───
