@@ -65,6 +65,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     await NaMeAuth.refresh();
 
+    // A password-reset link: supabase-js announces it on a timer queued during start-up, which
+    // always runs before this one. Keep the recovery session and go choose a new password.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    if (typeof NaMeSupabase !== "undefined" && NaMeSupabase.isPasswordRecovery() && NaMeAuth.isLoggedIn()) {
+      location.replace("reset-password.html");
+      return;
+    }
+
     // Clear the verification code/hash from the URL without reloading.
     if (location.search || location.hash) {
       history.replaceState({}, document.title, location.pathname);
