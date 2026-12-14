@@ -403,6 +403,7 @@
   "authResendNeedEmail": "請在上方輸入電子郵件，然後點重新發送。",
   "authEmailNotConfirmed": "請先確認電子郵件。若未收到，請使用下方重新發送。",
   "authRateLimited": "目前註冊嘗試過多。請約一小時後再試 — 若已註冊，請直接登入。",
+  "authCaptchaFailed": "無法確認你是真人，請再試一次。",
   "authAlreadyRegistered": "此電子郵件已註冊。請嘗試登入（或重設密碼）。",
   "registerCompletePageTitle": "請查收郵件 — NaMe Magazine",
   "registerCompletePageDescription": "請透過我們發送的郵件驗證 NaMe Magazine 帳號，然後登入。",

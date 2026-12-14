@@ -7173,3 +7173,11 @@ button.danger {
       }
     }
     
+/* Turnstile CAPTCHA: empty until Cloudflare needs the visitor to tick a box. */
+.captcha-host:empty {
+  display: none;
+}
+.captcha-host {
+  margin: 0.25rem 0 0.75rem;
+  min-height: 0;
+}

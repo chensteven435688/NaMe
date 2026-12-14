@@ -403,6 +403,7 @@
   "authResendNeedEmail": "Entrez votre e-mail ci-dessus, puis appuyez sur renvoyer.",
   "authEmailNotConfirmed": "Veuillez d'abord confirmer votre e-mail. Utilisez renvoyer ci-dessous si vous ne l'avez pas reçu.",
   "authRateLimited": "Trop de tentatives d'inscription pour le moment. Attendez environ une heure et réessayez — ou si vous êtes déjà inscrit, connectez-vous simplement.",
+  "authCaptchaFailed": "Nous n'avons pas pu vérifier que vous êtes humain. Veuillez réessayer.",
   "authAlreadyRegistered": "Cet e-mail est déjà enregistré. Essayez de vous connecter (ou réinitialisez votre mot de passe).",
   "registerCompletePageTitle": "Vérifiez votre e-mail — NaMe Magazine",
   "registerCompletePageDescription": "Vérifiez votre compte NaMe Magazine depuis l'e-mail que nous vous avons envoyé, puis connectez-vous.",

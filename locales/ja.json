@@ -403,6 +403,7 @@
   "authResendNeedEmail": "上にメールを入力してから再送信をタップしてください。",
   "authEmailNotConfirmed": "先にメールを確認してください。届いていない場合は下から再送信してください。",
   "authRateLimited": "現在サインアップの試行が多すぎます。約1時間待ってから再試行するか、すでに登録済みならログインしてください。",
+  "authCaptchaFailed": "人間であることを確認できませんでした。もう一度お試しください。",
   "authAlreadyRegistered": "このメールはすでに登録されています。ログインするかパスワードをリセットしてください。",
   "registerCompletePageTitle": "メールを確認してください — NaMe Magazine",
   "registerCompletePageDescription": "送信したメールからNaMe Magazineアカウントを確認してからログインしてください。",

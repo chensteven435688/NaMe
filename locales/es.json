@@ -403,6 +403,7 @@
   "authResendNeedEmail": "Introduce tu correo arriba y luego pulsa reenviar.",
   "authEmailNotConfirmed": "Confirma primero tu correo. Usa reenviar abajo si no lo recibiste.",
   "authRateLimited": "Demasiados intentos de registro ahora. Espera aproximadamente una hora e inténtalo de nuevo — o si ya te registraste, simplemente inicia sesión.",
+  "authCaptchaFailed": "No pudimos verificar que eres una persona. Inténtalo de nuevo.",
   "authAlreadyRegistered": "Este correo ya está registrado. Prueba a iniciar sesión (o restablece tu contraseña).",
   "registerCompletePageTitle": "Revisa tu correo — NaMe Magazine",
   "registerCompletePageDescription": "Verifica tu cuenta de NaMe Magazine desde el correo que te enviamos, luego inicia sesión.",

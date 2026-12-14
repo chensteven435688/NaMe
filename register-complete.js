@@ -81,7 +81,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     resendBtn.disabled = true;
     try {
-      await NaMeAuth.resendConfirmationEmail(email);
+      await NaMeAuth.resendConfirmationEmail(email, { captchaTarget: resendBtn.parentElement });
       setStatus(t("authResendSent"), "success");
       startResendCooldown();
     } catch (err) {
