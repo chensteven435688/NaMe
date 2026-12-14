@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '..');
 const source = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 const TEST_SITE_KEY = '1x00000000000000000000AA'; // Cloudflare's public always-pass test key
 
-async function setup({ siteKey = '', authError = null } = {}) {
+async function setup({ siteKey = '', authError = null, hostname = 'name.example' } = {}) {
   const dom = new JSDOM('<!doctype html><html><head></head><body><form id="f"><input name="e"><button type="submit">Go</button></form></body></html>', {
     url: 'https://name.example/account.html',
     runScripts: 'outside-only',
@@ -44,7 +44,12 @@ async function setup({ siteKey = '', authError = null } = {}) {
   };
   w.eval(source('i18n.js') + '\nwindow.NaMeI18n = NaMeI18n;');
   w.NaMeSupabase = { getClient: () => sb, getUrl: () => 'https://project.supabase.example', getAuthRedirectUrl: () => 'https://name.example/auth/callback.html' };
-  w.eval(source('captcha.js').replace('const TURNSTILE_SITE_KEY = "";', `const TURNSTILE_SITE_KEY = ${JSON.stringify(siteKey)};`));
+  const captchaSource = source('captcha.js');
+  assert.match(captchaSource, /const TURNSTILE_SITE_KEY = "[^"]*";/);
+  assert.match(captchaSource, /const TURNSTILE_HOSTNAMES = \[[^\]]*\];/);
+  w.eval(captchaSource
+    .replace(/const TURNSTILE_SITE_KEY = "[^"]*";/, `const TURNSTILE_SITE_KEY = ${JSON.stringify(siteKey)};`)
+    .replace(/const TURNSTILE_HOSTNAMES = \[[^\]]*\];/, `const TURNSTILE_HOSTNAMES = ${JSON.stringify([hostname])};`));
   w.eval(source('auth.js') + '\nwindow.NaMeAuth = NaMeAuth;');
   return { w, calls, form: w.document.getElementById('f') };
 }
@@ -98,4 +103,23 @@ test('every page that loads auth.js loads captcha.js first, and the error text e
   for (const file of fs.readdirSync(path.join(root, 'locales'))) {
     assert.ok(JSON.parse(source(`locales/${file}`)).authCaptchaFailed, file);
   }
+});
+
+test('the deployed site key is a Turnstile site key, never a secret key', () => {
+  const key = source('captcha.js').match(/const TURNSTILE_SITE_KEY = "([^"]*)";/)[1];
+  assert.match(key, /^0x[0-9A-Za-z_-]{20,}$/);
+  assert.doesNotMatch(source('captcha.js'), /0x[0-9A-Za-z_-]{30,}/, 'a secret key (longer) must never be committed');
+});
+
+test('CAPTCHA is skipped on hostnames the Turnstile widget does not allow', async () => {
+  const { w, calls, form } = await setup({ siteKey: TEST_SITE_KEY, hostname: 'name-magazine.vercel.app' });
+  assert.equal(w.location.hostname, 'name.example');
+  assert.equal(w.NaMeCaptcha.isEnabled(), false);
+  await w.NaMeAuth.register('a@example.test', 'longpassword', 'A', { captchaTarget: form });
+  assert.equal(calls.signUp[0].options.captchaToken, undefined);
+  assert.equal(calls.render, 0);
+});
+
+test('production hostname list matches the Cloudflare widget', () => {
+  assert.match(source('captcha.js'), /const TURNSTILE_HOSTNAMES = \["name-magazine\.vercel\.app"\];/);
 });

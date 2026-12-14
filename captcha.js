@@ -10,14 +10,18 @@
  * The widget runs invisibly and only shows a checkbox when Cloudflare is unsure about a visitor.
  */
 const NaMeCaptcha = (function () {
-  const TURNSTILE_SITE_KEY = "";
+  // Public site key for name-magazine.vercel.app (the secret key lives only in Supabase).
+  const TURNSTILE_SITE_KEY = "0x4AAAAAAGv1dzY1Ip8MbzhC";
+  // The key only works on hostnames listed for the widget in Cloudflare. Elsewhere (Vercel previews,
+  // localhost) no token is sent rather than failing every login while Supabase CAPTCHA is still off.
+  const TURNSTILE_HOSTNAMES = ["name-magazine.vercel.app"];
   const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
   const TIMEOUT_MS = 120000;
 
   let scriptPromise = null;
 
   function isEnabled() {
-    return Boolean(TURNSTILE_SITE_KEY);
+    return Boolean(TURNSTILE_SITE_KEY) && TURNSTILE_HOSTNAMES.includes(window.location.hostname);
   }
 
   function loadScript() {
