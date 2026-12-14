@@ -26,6 +26,7 @@ const HARDENING = [
   'migration-storage-moderation-hardening.sql',
   'migration-private-submissions.sql',
   'migration-admin-mfa.sql',
+  'migration-rate-limits.sql',
 ];
 
 const MIGRATIONS = [
@@ -89,16 +90,17 @@ function must(sql) {
 
 /**
  * Runs `body` as `who` inside a transaction that is always rolled back. `after` runs as postgres.
- * `who` is 'anon', a user id, or { id, aal }. Members sign in with a password only (aal1); the
- * admin's session has passed two-factor (aal2) unless a test says otherwise.
+ * `who` is 'anon', 'service' (the service-role key, as an Edge Function uses), a user id, or
+ * { id, aal }. Members sign in with a password only (aal1); the admin's session has passed two-factor
+ * (aal2) unless a test says otherwise.
  */
 function as(who, body, after = '') {
   const id = typeof who === 'object' ? who.id : who;
   const aal = typeof who === 'object' ? who.aal : (id === ADMIN ? 'aal2' : 'aal1');
-  const claims = who === 'anon'
-    ? { role: 'anon' }
-    : { sub: id, role: 'authenticated', aal };
-  const role = who === 'anon' ? 'anon' : 'authenticated';
+  const claims = who === 'anon' ? { role: 'anon' }
+    : who === 'service' ? { role: 'service_role' }
+      : { sub: id, role: 'authenticated', aal };
+  const role = who === 'anon' ? 'anon' : who === 'service' ? 'service_role' : 'authenticated';
   return psql(`begin;
 select set_config('request.jwt.claims', '${JSON.stringify(claims)}', true) \\g /dev/null
 set local role ${role};
@@ -284,13 +286,99 @@ t('members cannot pin, unhide, edit, or delete others\' community posts', () => 
 });
 
 // ─── Newsletter ───
-t('newsletter list is admin-only; guests can only add a normal signup', () => {
+t('newsletter list is admin-only', () => {
   assert.deepEqual(lines(as('anon', 'select email from public.newsletter_subscribers;')), []);
   assert.deepEqual(lines(as(A, 'select email from public.newsletter_subscribers;')), []);
   assert.equal(lines(as(ADMIN, 'select count(*) from public.newsletter_subscribers;'))[0], '1');
   denied(as('anon', `insert into public.newsletter_subscribers (email, source) values ('x@example.test', 'admin');`));
   denied(as('anon', `insert into public.newsletter_subscribers (email, user_id) values ('x@example.test', '${A}');`));
-  assert.ok(as('anon', `insert into public.newsletter_subscribers (email) values ('new@example.test');`).ok);
+});
+
+t2('guests and members cannot insert newsletter rows directly (only the Edge Function can)', () => {
+  denied(as('anon', `insert into public.newsletter_subscribers (email) values ('new@example.test');`));
+  denied(as(A, `insert into public.newsletter_subscribers (email) values ('new@example.test');`));
+  denied(as('anon', `select public.newsletter_signup('new@example.test', 'iphash');`));
+  denied(as(A, `select public.newsletter_signup('new@example.test', 'iphash');`));
+  assert.equal(must(`select count(*) from public.newsletter_subscribers;`), '1');
+});
+
+t2('newsletter signup answers the same for new and existing emails, and is rate-limited per IP', () => {
+  const r = as('service', `
+select public.newsletter_signup('New@Example.test', 'ip1');
+select public.newsletter_signup('someone@example.test', 'ip2');
+select count(*) from public.newsletter_subscribers;`);
+  assert.deepEqual(lines(r).filter(Boolean), ['2']);
+  denied(as('service', `select public.newsletter_signup('not-an-email', 'ip1');`), '22023');
+  denied(as('service', `select public.newsletter_signup('x' || g || '@example.test', 'ip1') from generate_series(1, 6) g;`), 'PT429');
+  assert.ok(as('service', `select public.newsletter_signup('x' || g || '@example.test', 'ip1') from generate_series(1, 5) g;`).ok);
+});
+
+// ─── Rate limits ───
+const comment = (who, n, extra = '') => `insert into public.comments (post_id, user_id, body${extra ? ', created_at' : ''})
+  select '${POST}', '${who}', 'c' || g${extra ? `, ${extra}` : ''} from generate_series(1, ${n}) g;`;
+
+t2('a member can post 20 comments in 10 minutes; the 21st is refused and nothing is added', () => {
+  assert.deepEqual(lines(as(A, `${comment(A, 20)} select count(*) from public.comments where user_id = '${A}';`)), ['20']);
+  const r = as(A, `${comment(A, 20)} ${comment(A, 1)}`);
+  denied(r, 'PT429');
+  assert.equal(must(`select count(*) from public.comments where user_id = '${A}';`), '0');
+});
+
+t2('one multi-row INSERT cannot exceed the comment cap', () => {
+  denied(as(A, comment(A, 21)), 'PT429');
+  denied(as(A, `insert into public.community_comments (post_id, user_id, body)
+    select '${VISIBLE}', '${A}', 'c' || g from generate_series(1, 21) g;`), 'PT429');
+  assert.equal(must(`select count(*) from public.comments where user_id = '${A}';`), '0');
+  assert.equal(must(`select count(*) from public.community_comments where user_id = '${A}';`), '0');
+});
+
+t2('backdating created_at or deleting old comments does not reset the count', () => {
+  denied(as(A, `${comment(A, 20, `'2000-01-01'`)} ${comment(A, 1, `'2000-01-01'`)}`), 'PT429');
+  denied(as(A, `${comment(A, 20)} delete from public.comments where user_id = '${A}'; ${comment(A, 1)}`), 'PT429');
+});
+
+t('limits are per member: A at the cap does not block B', () => {
+  assert.deepEqual(lines(as(A, `${comment(A, 20)}
+set local role postgres;
+select set_config('request.jwt.claims', '{"sub":"${B}","role":"authenticated","aal":"aal1"}', true) \\g /dev/null
+set local role authenticated;
+${comment(B, 1)}
+select count(*) from public.comments where user_id = '${B}';`)), ['2']);
+});
+
+t2('community posts and submissions: at most 10 per member per day', () => {
+  denied(as(A, `insert into public.community_posts (user_id, image_url)
+    select '${A}', '${COMMUNITY_PREFIX}${A}/n' || g || '.jpg' from generate_series(1, 11) g;`), 'PT429');
+  assert.ok(as(A, `insert into public.community_posts (user_id, image_url)
+    select '${A}', '${COMMUNITY_PREFIX}${A}/n' || g || '.jpg' from generate_series(1, 10) g;`).ok);
+  denied(as(A, `insert into public.submissions (user_id, title, medium, file_url)
+    select '${A}', 't' || g, 'photography', '${SUB_PREFIX}${A}/s' || g || '.jpg' from generate_series(1, 11) g;`), 'PT429');
+  assert.equal(must(`select count(*) from public.community_posts where user_id = '${A}';`), '2');
+  assert.equal(must(`select count(*) from public.submissions where user_id = '${A}';`), '1');
+});
+
+t2('storage uploads are capped per bucket; the cap on one bucket does not block another', () => {
+  denied(as(A, `insert into storage.objects (bucket_id, name, owner)
+    select 'avatars', '${A}/a' || g || '.jpg', '${A}' from generate_series(1, 11) g;`), 'PT429');
+  assert.ok(as(A, `insert into storage.objects (bucket_id, name, owner)
+    select 'avatars', '${A}/a' || g || '.jpg', '${A}' from generate_series(1, 10) g;
+    insert into storage.objects (bucket_id, name, owner) values ('community-images', '${A}/ok.jpg', '${A}');`).ok);
+  denied(as(A, `insert into storage.objects (bucket_id, name, owner)
+    select 'community-images', '${A}/c' || g || '.jpg', '${A}' from generate_series(1, 21) g;`), 'PT429');
+  assert.equal(must(`select count(*) from storage.objects where bucket_id = 'avatars'
+    or (bucket_id = 'community-images' and name ~ '/(c[0-9]+|ok)[.]jpg$');`), '0');
+});
+
+t2('the rate-limit log and settings are invisible to guests and members', () => {
+  denied(as('anon', 'select * from app_private.rate_limits;'));
+  denied(as(A, 'select * from app_private.rate_limit_events;'));
+  denied(as(A, `delete from app_private.rate_limit_events;`));
+  denied(as(A, `update app_private.rate_limits set max_count = 100000;`));
+  denied(as(A, `select app_private.hit_rate_limit('comments', '${B}');`));
+});
+
+t('admins are not rate-limited', () => {
+  assert.ok(as(ADMIN, comment(ADMIN, 25)).ok);
 });
 
 // ─── Privileged functions ───

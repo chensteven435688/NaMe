@@ -13,26 +13,41 @@ function useSupabaseNewsletter() {
   return !!NaMeSupabase.getClient();
 }
 
-async function saveNewsletterEmail(email) {
+const tr = (key) => NaMeI18n.t(NaMeI18n.getLang(), key);
+
+/**
+ * Signs up through the `newsletter-subscribe` Edge Function, which checks the Turnstile token with
+ * Cloudflare and rate-limits. It answers the same whether or not the address was already listed.
+ */
+async function saveNewsletterEmail(email, form) {
   const normalized = email.trim().toLowerCase();
-  if (!normalized) throw new Error("Enter an email address");
+  if (!normalized) throw new Error(tr("newsletterNeedEmail"));
 
   const sb = NaMeSupabase.getClient();
+  let captchaToken;
+  try {
+    captchaToken = typeof NaMeCaptcha !== "undefined" ? await NaMeCaptcha.getToken(form) : undefined;
+  } catch {
+    throw new Error(tr("authCaptchaFailed"));
+  }
+
+  const { error } = await sb.functions.invoke("newsletter-subscribe", {
+    body: { email: normalized, captchaToken },
+  });
+  if (error) {
+    let code = "";
+    try {
+      code = (await error.context?.json?.())?.error || "";
+    } catch {
+      /* not JSON */
+    }
+    if (code === "rate_limited") throw new Error(tr("newsletterRateLimited"));
+    if (code === "captcha_failed") throw new Error(tr("authCaptchaFailed"));
+    if (code === "invalid_email") throw new Error(tr("newsletterInvalidEmail"));
+    throw new Error(tr("newsletterUnavailable"));
+  }
+
   const userId = typeof NaMeAuth !== "undefined" ? NaMeAuth.getUser()?.id : null;
-
-  const { error } = await sb.from("newsletter_subscribers").upsert(
-    {
-      email: normalized,
-      user_id: userId || null,
-      source: "subscribe_page",
-      opted_in: true,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "email" }
-  );
-
-  if (error) throw new Error(error.message);
-
   if (userId) {
     await sb.from("profiles").update({ newsletter_opt_in: true }).eq("id", userId);
   }
@@ -56,16 +71,16 @@ function initSubscribeForm() {
 
     try {
       if (!useSupabaseNewsletter()) {
-        throw new Error("Newsletter signup is unavailable right now. Please try again later.");
+        throw new Error(tr("newsletterUnavailable"));
       }
-      await saveNewsletterEmail(email);
+      await saveNewsletterEmail(email, form);
       if (status) {
         status.textContent = NaMeI18n.t(lang, "newsletterThanks");
       }
       if (input) input.value = "";
     } catch (err) {
       if (status) {
-        status.textContent = err.message || "Could not subscribe. Try again.";
+        status.textContent = err.message || tr("newsletterUnavailable");
         status.classList.add("subscribe-form__status--error");
       }
     }

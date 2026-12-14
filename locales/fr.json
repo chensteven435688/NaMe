@@ -578,5 +578,10 @@
   "adminMfaVerifyBtn": "Vérifier",
   "adminMfaCodeInvalid": "Ce code n'a pas fonctionné. Vérifiez votre application et saisissez le code à 6 chiffres actuel.",
   "adminMfaFailed": "La connexion à deux facteurs a échoué. Veuillez réessayer.",
-  "adminMfaUnavailable": "La connexion à deux facteurs est indisponible pour le moment. Rechargez la page ; si cela persiste, vérifiez que TOTP est activé dans Supabase."
+  "adminMfaUnavailable": "La connexion à deux facteurs est indisponible pour le moment. Rechargez la page ; si cela persiste, vérifiez que TOTP est activé dans Supabase.",
+  "actionRateLimited": "Vous faites cela trop souvent en ce moment. Patientez quelques minutes puis réessayez.",
+  "newsletterRateLimited": "Trop d'inscriptions depuis votre connexion. Réessayez dans une heure.",
+  "newsletterUnavailable": "L'inscription à la newsletter est indisponible pour le moment. Réessayez plus tard.",
+  "newsletterInvalidEmail": "Veuillez saisir une adresse e-mail valide.",
+  "newsletterNeedEmail": "Saisissez une adresse e-mail."
 }

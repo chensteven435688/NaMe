@@ -578,5 +578,10 @@
   "adminMfaVerifyBtn": "驗證",
   "adminMfaCodeInvalid": "驗證碼無效。請檢查應用程式並輸入目前的 6 位數驗證碼。",
   "adminMfaFailed": "兩步驟驗證失敗，請再試一次。",
-  "adminMfaUnavailable": "兩步驟驗證暫時無法使用。請重新整理頁面；若仍然如此，請檢查 Supabase 是否已啟用 TOTP。"
+  "adminMfaUnavailable": "兩步驟驗證暫時無法使用。請重新整理頁面；若仍然如此，請檢查 Supabase 是否已啟用 TOTP。",
+  "actionRateLimited": "操作過於頻繁，請稍候幾分鐘再試。",
+  "newsletterRateLimited": "你的網路連線訂閱次數過多，請一小時後再試。",
+  "newsletterUnavailable": "訂閱功能暫時無法使用，請稍後再試。",
+  "newsletterInvalidEmail": "請輸入有效的電子郵件地址。",
+  "newsletterNeedEmail": "請輸入電子郵件地址。"
 }

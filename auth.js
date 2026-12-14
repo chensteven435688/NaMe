@@ -977,7 +977,7 @@ const NaMeAuth = (function () {
         const { error: uploadError } = await sb.storage
           .from("submissions")
           .upload(objectPath, uploadFile, { contentType: uploadFile.type, upsert: false });
-        if (uploadError) throw new Error(uploadError.message);
+        if (uploadError) throw new Error(writeErrorMessage(uploadError));
         // The bucket is private: this URL only names the file (RLS checks its shape on insert).
         // Viewers get signed links from withSignedSubmissionFiles().
         const { data: urlData } = sb.storage.from("submissions").getPublicUrl(objectPath);
@@ -1008,7 +1008,7 @@ const NaMeAuth = (function () {
         })
         .select("*")
         .single();
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(writeErrorMessage(error));
 
       const [submission] = await withSignedSubmissionFiles(sb, [mapSubmission(data)]);
       return { submission };
@@ -1414,8 +1414,18 @@ const NaMeAuth = (function () {
     return map[ext] || "image/jpeg";
   }
 
+  /** The database refuses writes past a member's rate limit with SQLSTATE PT429 (HTTP 429). */
+  function isRateLimitError(error) {
+    return error?.code === "PT429" || /rate limit reached/i.test(error?.message || "");
+  }
+
+  function writeErrorMessage(error) {
+    return isRateLimitError(error) ? authT("actionRateLimited") : error?.message || "Request failed";
+  }
+
   function mapSupabaseWriteError(error, context = "save") {
     const msg = error?.message || "Request failed";
+    if (isRateLimitError(error)) return authT("actionRateLimited");
     if (/permission denied|row-level security|not authorized|jwt/i.test(msg)) {
       return "Could not save — your session may have expired. Log out, log in again, then try again.";
     }
@@ -2035,7 +2045,7 @@ const NaMeAuth = (function () {
         })
         .select("*, profiles!user_id(id, display_name, avatar_url, signature), comment_likes(count)")
         .single();
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(writeErrorMessage(error));
 
       return { comment: mapPostComment(data, false) };
     }
@@ -2697,7 +2707,7 @@ const NaMeAuth = (function () {
         const { error: uploadError } = await sb.storage
           .from("community-images")
           .upload(objectPath, file, { contentType: file.type, upsert: false });
-        if (uploadError) throw new Error(uploadError.message);
+        if (uploadError) throw new Error(writeErrorMessage(uploadError));
         const { data: urlData } = sb.storage.from("community-images").getPublicUrl(objectPath);
         image_url = urlData.publicUrl;
       }
@@ -2728,7 +2738,7 @@ const NaMeAuth = (function () {
         if (error.code === "23505") {
           throw new Error("You already shared this image on the mood board.");
         }
-        throw new Error(error.message);
+        throw new Error(writeErrorMessage(error));
       }
 
       return { post: mapCommunityPost(data, user.id, false) };
@@ -2925,7 +2935,7 @@ const NaMeAuth = (function () {
         })
         .select("*, profiles!user_id(id, display_name, avatar_url, signature)")
         .single();
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(writeErrorMessage(error));
 
       return { comment: mapCommunityComment(data) };
     }

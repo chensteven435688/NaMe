@@ -586,7 +586,12 @@ const NaMeI18n = (function () {
       "adminMfaVerifyBtn": "Verify",
       "adminMfaCodeInvalid": "That code didn't work. Check your app and enter the current 6-digit code.",
       "adminMfaFailed": "Two-factor sign-in failed. Please try again.",
-      "adminMfaUnavailable": "Two-factor sign-in is unavailable right now. Reload the page; if it keeps happening, check that TOTP is enabled in Supabase."
+      "adminMfaUnavailable": "Two-factor sign-in is unavailable right now. Reload the page; if it keeps happening, check that TOTP is enabled in Supabase.",
+      "actionRateLimited": "You're doing that a lot right now. Please wait a few minutes and try again.",
+      "newsletterRateLimited": "Too many signups from your connection. Please try again in an hour.",
+      "newsletterUnavailable": "Newsletter signup is unavailable right now. Please try again later.",
+      "newsletterInvalidEmail": "Please enter a valid email address.",
+      "newsletterNeedEmail": "Enter an email address."
     },
     "ko": {
       "pageTitle": "NaMe Magazine — Before the Name",
@@ -1168,7 +1173,12 @@ const NaMeI18n = (function () {
       "adminMfaVerifyBtn": "확인",
       "adminMfaCodeInvalid": "코드가 올바르지 않습니다. 앱을 확인하고 현재 6자리 코드를 입력하세요.",
       "adminMfaFailed": "2단계 인증에 실패했습니다. 다시 시도하세요.",
-      "adminMfaUnavailable": "지금은 2단계 인증을 사용할 수 없습니다. 페이지를 새로고침하세요. 계속되면 Supabase에서 TOTP가 켜져 있는지 확인하세요."
+      "adminMfaUnavailable": "지금은 2단계 인증을 사용할 수 없습니다. 페이지를 새로고침하세요. 계속되면 Supabase에서 TOTP가 켜져 있는지 확인하세요.",
+      "actionRateLimited": "지금 너무 자주 시도하고 있습니다. 몇 분 후에 다시 시도하세요.",
+      "newsletterRateLimited": "이 연결에서 가입 시도가 너무 많습니다. 1시간 후에 다시 시도하세요.",
+      "newsletterUnavailable": "지금은 뉴스레터 구독을 사용할 수 없습니다. 나중에 다시 시도하세요.",
+      "newsletterInvalidEmail": "올바른 이메일 주소를 입력하세요.",
+      "newsletterNeedEmail": "이메일 주소를 입력하세요."
     },
     "it": {
       "pageTitle": "NaMe Magazine — Moda, Editoriale & Film",
@@ -1750,7 +1760,12 @@ const NaMeI18n = (function () {
       "adminMfaVerifyBtn": "Verifica",
       "adminMfaCodeInvalid": "Il codice non è valido. Controlla l'app e inserisci il codice a 6 cifre attuale.",
       "adminMfaFailed": "Accesso a due fattori non riuscito. Riprova.",
-      "adminMfaUnavailable": "L'accesso a due fattori non è disponibile ora. Ricarica la pagina; se continua, verifica che TOTP sia attivo in Supabase."
+      "adminMfaUnavailable": "L'accesso a due fattori non è disponibile ora. Ricarica la pagina; se continua, verifica che TOTP sia attivo in Supabase.",
+      "actionRateLimited": "Stai facendo questa azione troppo spesso. Attendi qualche minuto e riprova.",
+      "newsletterRateLimited": "Troppe iscrizioni dalla tua connessione. Riprova tra un'ora.",
+      "newsletterUnavailable": "L'iscrizione alla newsletter non è disponibile ora. Riprova più tardi.",
+      "newsletterInvalidEmail": "Inserisci un indirizzo email valido.",
+      "newsletterNeedEmail": "Inserisci un indirizzo email."
     },
     "fr": {
       "pageTitle": "NaMe Magazine — Mode, Éditorial & Film",
@@ -2332,7 +2347,12 @@ const NaMeI18n = (function () {
       "adminMfaVerifyBtn": "Vérifier",
       "adminMfaCodeInvalid": "Ce code n'a pas fonctionné. Vérifiez votre application et saisissez le code à 6 chiffres actuel.",
       "adminMfaFailed": "La connexion à deux facteurs a échoué. Veuillez réessayer.",
-      "adminMfaUnavailable": "La connexion à deux facteurs est indisponible pour le moment. Rechargez la page ; si cela persiste, vérifiez que TOTP est activé dans Supabase."
+      "adminMfaUnavailable": "La connexion à deux facteurs est indisponible pour le moment. Rechargez la page ; si cela persiste, vérifiez que TOTP est activé dans Supabase.",
+      "actionRateLimited": "Vous faites cela trop souvent en ce moment. Patientez quelques minutes puis réessayez.",
+      "newsletterRateLimited": "Trop d'inscriptions depuis votre connexion. Réessayez dans une heure.",
+      "newsletterUnavailable": "L'inscription à la newsletter est indisponible pour le moment. Réessayez plus tard.",
+      "newsletterInvalidEmail": "Veuillez saisir une adresse e-mail valide.",
+      "newsletterNeedEmail": "Saisissez une adresse e-mail."
     },
     "es": {
       "pageTitle": "NaMe Magazine — Moda, Editorial y Cine",
@@ -2914,7 +2934,12 @@ const NaMeI18n = (function () {
       "adminMfaVerifyBtn": "Verificar",
       "adminMfaCodeInvalid": "Ese código no ha funcionado. Revisa tu app e introduce el código de 6 dígitos actual.",
       "adminMfaFailed": "No se pudo completar el inicio de sesión en dos pasos. Inténtalo de nuevo.",
-      "adminMfaUnavailable": "El inicio de sesión en dos pasos no está disponible ahora. Recarga la página; si sigue pasando, comprueba que TOTP esté activado en Supabase."
+      "adminMfaUnavailable": "El inicio de sesión en dos pasos no está disponible ahora. Recarga la página; si sigue pasando, comprueba que TOTP esté activado en Supabase.",
+      "actionRateLimited": "Estás haciendo esto demasiadas veces. Espera unos minutos e inténtalo de nuevo.",
+      "newsletterRateLimited": "Demasiadas suscripciones desde tu conexión. Inténtalo de nuevo en una hora.",
+      "newsletterUnavailable": "La suscripción al boletín no está disponible ahora. Inténtalo más tarde.",
+      "newsletterInvalidEmail": "Introduce una dirección de correo válida.",
+      "newsletterNeedEmail": "Introduce una dirección de correo."
     },
     "ja": {
       "pageTitle": "NaMe Magazine — Before the Name",
@@ -3496,7 +3521,12 @@ const NaMeI18n = (function () {
       "adminMfaVerifyBtn": "確認",
       "adminMfaCodeInvalid": "コードが正しくありません。アプリを確認し、現在の6桁のコードを入力してください。",
       "adminMfaFailed": "2段階認証に失敗しました。もう一度お試しください。",
-      "adminMfaUnavailable": "現在2段階認証を利用できません。ページを再読み込みしてください。解決しない場合は Supabase で TOTP が有効か確認してください。"
+      "adminMfaUnavailable": "現在2段階認証を利用できません。ページを再読み込みしてください。解決しない場合は Supabase で TOTP が有効か確認してください。",
+      "actionRateLimited": "短時間に操作が多すぎます。数分待ってからもう一度お試しください。",
+      "newsletterRateLimited": "この接続からの登録が多すぎます。1時間後にもう一度お試しください。",
+      "newsletterUnavailable": "現在ニュースレターの登録はご利用いただけません。後でもう一度お試しください。",
+      "newsletterInvalidEmail": "有効なメールアドレスを入力してください。",
+      "newsletterNeedEmail": "メールアドレスを入力してください。"
     },
     "zh-Hans": {
       "pageTitle": "NaMe Magazine — Before the Name",
@@ -4078,7 +4108,12 @@ const NaMeI18n = (function () {
       "adminMfaVerifyBtn": "验证",
       "adminMfaCodeInvalid": "验证码无效。请检查应用并输入当前的 6 位验证码。",
       "adminMfaFailed": "两步验证失败，请重试。",
-      "adminMfaUnavailable": "两步验证暂时不可用。请刷新页面；如果仍然如此，请检查 Supabase 中是否已启用 TOTP。"
+      "adminMfaUnavailable": "两步验证暂时不可用。请刷新页面；如果仍然如此，请检查 Supabase 中是否已启用 TOTP。",
+      "actionRateLimited": "操作过于频繁，请稍等几分钟后再试。",
+      "newsletterRateLimited": "你的网络连接订阅次数过多，请一小时后再试。",
+      "newsletterUnavailable": "订阅功能暂时不可用，请稍后再试。",
+      "newsletterInvalidEmail": "请输入有效的电子邮件地址。",
+      "newsletterNeedEmail": "请输入电子邮件地址。"
     },
     "zh-Hant": {
       "pageTitle": "NaMe Magazine — Before the Name",
@@ -4660,7 +4695,12 @@ const NaMeI18n = (function () {
       "adminMfaVerifyBtn": "驗證",
       "adminMfaCodeInvalid": "驗證碼無效。請檢查應用程式並輸入目前的 6 位數驗證碼。",
       "adminMfaFailed": "兩步驟驗證失敗，請再試一次。",
-      "adminMfaUnavailable": "兩步驟驗證暫時無法使用。請重新整理頁面；若仍然如此，請檢查 Supabase 是否已啟用 TOTP。"
+      "adminMfaUnavailable": "兩步驟驗證暫時無法使用。請重新整理頁面；若仍然如此，請檢查 Supabase 是否已啟用 TOTP。",
+      "actionRateLimited": "操作過於頻繁，請稍候幾分鐘再試。",
+      "newsletterRateLimited": "你的網路連線訂閱次數過多，請一小時後再試。",
+      "newsletterUnavailable": "訂閱功能暫時無法使用，請稍後再試。",
+      "newsletterInvalidEmail": "請輸入有效的電子郵件地址。",
+      "newsletterNeedEmail": "請輸入電子郵件地址。"
     }
   };
 

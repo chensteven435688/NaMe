@@ -578,5 +578,10 @@
   "adminMfaVerifyBtn": "Verify",
   "adminMfaCodeInvalid": "That code didn't work. Check your app and enter the current 6-digit code.",
   "adminMfaFailed": "Two-factor sign-in failed. Please try again.",
-  "adminMfaUnavailable": "Two-factor sign-in is unavailable right now. Reload the page; if it keeps happening, check that TOTP is enabled in Supabase."
+  "adminMfaUnavailable": "Two-factor sign-in is unavailable right now. Reload the page; if it keeps happening, check that TOTP is enabled in Supabase.",
+  "actionRateLimited": "You're doing that a lot right now. Please wait a few minutes and try again.",
+  "newsletterRateLimited": "Too many signups from your connection. Please try again in an hour.",
+  "newsletterUnavailable": "Newsletter signup is unavailable right now. Please try again later.",
+  "newsletterInvalidEmail": "Please enter a valid email address.",
+  "newsletterNeedEmail": "Enter an email address."
 }

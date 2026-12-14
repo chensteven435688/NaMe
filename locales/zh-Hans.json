@@ -578,5 +578,10 @@
   "adminMfaVerifyBtn": "验证",
   "adminMfaCodeInvalid": "验证码无效。请检查应用并输入当前的 6 位验证码。",
   "adminMfaFailed": "两步验证失败，请重试。",
-  "adminMfaUnavailable": "两步验证暂时不可用。请刷新页面；如果仍然如此，请检查 Supabase 中是否已启用 TOTP。"
+  "adminMfaUnavailable": "两步验证暂时不可用。请刷新页面；如果仍然如此，请检查 Supabase 中是否已启用 TOTP。",
+  "actionRateLimited": "操作过于频繁，请稍等几分钟后再试。",
+  "newsletterRateLimited": "你的网络连接订阅次数过多，请一小时后再试。",
+  "newsletterUnavailable": "订阅功能暂时不可用，请稍后再试。",
+  "newsletterInvalidEmail": "请输入有效的电子邮件地址。",
+  "newsletterNeedEmail": "请输入电子邮件地址。"
 }
