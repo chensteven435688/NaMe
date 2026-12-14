@@ -29,6 +29,7 @@ const HARDENING = [
   'migration-rate-limits.sql',
   'migration-comment-integrity.sql',
   'migration-profile-fields.sql',
+  'migration-hide-profile-role.sql',
 ];
 
 const MIGRATIONS = [
@@ -193,7 +194,29 @@ t('member A can edit own profile text; not role, email, or B\'s profile', () => 
   const r = as(A, `update public.profiles set display_name = 'pwned' where id = '${B}';`,
     `select display_name from public.profiles where id = '${B}';`);
   assert.deepEqual(lines(r), ['Member B']);
-  assert.equal(lines(as(ADMIN, `select role from public.profiles where id = '${A}';`))[0], 'member');
+  assert.equal(must(`select role from public.profiles where id = '${A}';`), 'member');
+});
+
+t2('nobody can read profiles.role from the table (who is an admin stays private)', () => {
+  denied(as('anon', 'select role from public.profiles;'));
+  denied(as('anon', `select id from public.profiles where role = 'admin';`));
+  denied(as(A, `select role from public.profiles where id = '${A}';`));
+  denied(as(B, `select display_name from public.profiles where role = 'admin';`));
+  denied(as('anon', 'select * from public.profiles;'));
+  denied(as('anon', 'select public.my_role();'));
+});
+
+t2('a signed-in member reads only their own role, through my_role()', () => {
+  assert.deepEqual(lines(as(A, 'select public.my_role();')), ['member']);
+  assert.deepEqual(lines(as(B, 'select public.my_role();')), ['member']);
+  assert.deepEqual(lines(as(ADMIN, 'select public.my_role();')), ['admin']);
+  // Admins still see everyone's role through the admin-only function.
+  assert.deepEqual(lines(as(ADMIN, `select role from public.admin_list_profiles() where id = '${A}';`)), ['member']);
+  denied(as(A, 'select role from public.admin_list_profiles();'));
+});
+
+t('admins can still change a role without reading the column', () => {
+  assert.deepEqual(lines(as(ADMIN, `update public.profiles set role = 'admin' where id = '${B}' returning id = '${B}';`)), ['t']);
 });
 
 const AVATARS = 'https://qmrjeljynsywqfisxygj.supabase.co/storage/v1/object/public/avatars/';

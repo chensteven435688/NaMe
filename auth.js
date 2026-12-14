@@ -135,8 +135,21 @@ const NaMeAuth = (function () {
   }
 
   const PROFILE_PUBLIC_SELECT = "id, display_name, avatar_url, signature";
-  // profiles.email is not readable by anon/authenticated; members get it from their auth session.
-  const PROFILE_SELF_SELECT = "id, display_name, avatar_url, signature, role";
+  // profiles.email and profiles.role are not readable by anon/authenticated. Members get their email
+  // from their auth session and their own role from the my_role() function.
+  const PROFILE_SELF_SELECT = "id, display_name, avatar_url, signature";
+
+  /** The signed-in member's own role ("admin" | "member"), via a security-definer function. */
+  async function fetchMyRole(sb, userId) {
+    const { data, error } = await sb.rpc("my_role");
+    if (!error) return data === "admin" ? "admin" : "member";
+    // Before supabase/migration-hide-profile-role.sql runs, the function does not exist yet.
+    if (error.code === "PGRST202") {
+      const fallback = await sb.from("profiles").select("role").eq("id", userId).maybeSingle();
+      if (!fallback.error && fallback.data) return fallback.data.role === "admin" ? "admin" : "member";
+    }
+    return "member";
+  }
 
   function mapPublicAuthor(row, userId) {
     const profile = row?.profiles;
@@ -264,13 +277,12 @@ const NaMeAuth = (function () {
     const sb = supabase();
     if (!sb) return null;
 
-    const { data, error } = await sb
-      .from("profiles")
-      .select(PROFILE_SELF_SELECT)
-      .eq("id", userId)
-      .single();
+    const [{ data, error }, role] = await Promise.all([
+      sb.from("profiles").select(PROFILE_SELF_SELECT).eq("id", userId).single(),
+      fetchMyRole(sb, userId),
+    ]);
     if (data) {
-      currentUser = mapProfile(data, email);
+      currentUser = mapProfile({ ...data, role }, email);
       return currentUser;
     }
 
@@ -1577,7 +1589,10 @@ const NaMeAuth = (function () {
           .single();
         if (error) throw new Error(mapSupabaseWriteError(error, "avatar"));
 
-        currentUser = mapProfile(data, currentUser?.email || user.email);
+        currentUser = mapProfile(
+          { ...data, role: currentUser?.role || (await fetchMyRole(sb, user.id)) },
+          currentUser?.email || user.email
+        );
         if (wantsAvatarChange && !removeAvatar && !currentUser?.avatarUrl) {
           throw new Error(
             "Photo uploaded but your profile did not update. Log out, log in again, then try once more."
@@ -2160,7 +2175,8 @@ const NaMeAuth = (function () {
         sb.from("posts").select("type"),
         sb.from("profiles").select("id", { count: "exact", head: true }),
         sb.from("comments").select("*", { count: "exact", head: true }),
-        sb.from("profiles").select("role"),
+        // Roles are admin-only data: read them through the admin function, not the table.
+        sb.rpc("admin_list_profiles"),
       ]);
 
       if (postsRes.error) throw new Error(postsRes.error.message);
@@ -2231,10 +2247,10 @@ const NaMeAuth = (function () {
         .from("profiles")
         .update(patch)
         .eq("id", id)
-        .select("id, display_name, role, created_at")
+        .select("id, display_name, created_at")
         .single();
       if (error) throw new Error(error.message);
-      return { user: mapAdminUser(data) };
+      return { user: mapAdminUser({ ...data, role: patch.role }) };
     }
 
     return request(`/api/admin/users/${id}`, {
