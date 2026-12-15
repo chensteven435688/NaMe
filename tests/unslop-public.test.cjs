@@ -104,9 +104,8 @@ test("a story page paints the handed-off plate before the article replaces it", 
     src: "/images/hero/hero-1.png",
     alt: "Beauty Obsession",
   }));
-  const inline = source("post.html").match(/<script>\s*(\(function \(\) \{[\s\S]*?\}\)\(\);)\s*<\/script>/);
-  assert.ok(inline, "plate script");
-  w.eval(inline[1]);
+  assert.match(source("post.html"), /id="post-hero-img"[^>]*>[\s\S]{0,200}<script src="post-plate\.js"><\/script>/, "plate script right after the hero");
+  w.eval(source("post-plate.js"));
   const img = w.document.getElementById("post-hero-img");
   assert.equal(img.hidden, false);
   assert.equal(img.getAttribute("src"), "/images/hero/hero-1.png");
