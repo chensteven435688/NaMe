@@ -370,41 +370,71 @@ function storyLines(root) {
   return lines;
 }
 
-const STORY_BLOCKED_ELEMENTS =
-  "script, style, iframe, frame, frameset, object, embed, applet, form, input, button, textarea, select, " +
-  "meta, link, base, svg, math, template, noscript, portal";
-const STORY_URL_ATTRIBUTES = ["href", "src", "srcset", "action", "formaction", "poster", "data", "xlink:href", "background", "cite"];
+// Post bodies are admin-written HTML, cleaned with DOMPurify (pinned, SRI-checked in post.html).
+// On top of DOMPurify's defaults: no forms, frames, embeds or <style>; links and media may only use
+// the URL schemes safeMediaUrl() accepts (plus mailto: links); target is kept only as _blank, with
+// rel="noopener noreferrer".
+const STORY_PURIFY_CONFIG = {
+  USE_PROFILES: { html: true },
+  FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "iframe", "frame", "frameset",
+    "object", "embed", "meta", "link", "base", "template", "noscript", "portal"],
+  FORBID_ATTR: ["srcdoc", "action", "formaction"],
+  ADD_ATTR: ["target"],
+  RETURN_DOM: true,
+};
+const STORY_URL_ATTRIBUTES = ["href", "src", "poster", "cite", "xlink:href", "background", "data"];
 
-/** Post bodies are admin-written HTML; keep formatting but drop anything that can run script. */
-function sanitizeStoryDocument(doc) {
-  doc.querySelectorAll(STORY_BLOCKED_ELEMENTS).forEach((node) => node.remove());
-  doc.body.querySelectorAll("*").forEach((el) => {
-    for (const attr of [...el.attributes]) {
-      const name = attr.name.toLowerCase();
-      if (name.startsWith("on") || name === "srcdoc" || (name === "style" && /expression|url\s*\(\s*['"]?\s*javascript/i.test(attr.value))) {
-        el.removeAttribute(attr.name);
-      } else if (name === "srcset") {
-        const ok = attr.value.split(",").every((part) => safeMediaUrl(part.trim().split(/\s+/)[0]));
-        if (!ok) el.removeAttribute(attr.name);
+function storyPurifier() {
+  const purify = globalThis.DOMPurify;
+  if (!purify?.isSupported) return null;
+  if (!purify.__nameStoryHooks) {
+    purify.addHook("uponSanitizeAttribute", (node, data) => {
+      const name = data.attrName;
+      const value = String(data.attrValue || "").trim();
+      if (name === "srcset") {
+        data.keepAttr = value.split(",").every((part) => safeMediaUrl(part.trim().split(/\s+/)[0]));
       } else if (STORY_URL_ATTRIBUTES.includes(name)) {
-        const value = attr.value.trim();
         const isMailto = name === "href" && /^mailto:[^\u0000-\u001F\u007F]+$/i.test(value);
-        if (!isMailto && !safeMediaUrl(value)) el.removeAttribute(attr.name);
+        data.keepAttr = isMailto || Boolean(safeMediaUrl(value));
       }
-    }
-    if (el.tagName === "A" && el.getAttribute("target") === "_blank") el.setAttribute("rel", "noopener noreferrer");
-  });
-  return doc;
+    });
+    purify.addHook("afterSanitizeAttributes", (node) => {
+      if (!node.hasAttribute?.("target")) return;
+      if (node.tagName === "A" && node.getAttribute("target") === "_blank") {
+        node.setAttribute("rel", "noopener noreferrer");
+      } else {
+        node.removeAttribute("target");
+      }
+    });
+    purify.__nameStoryHooks = true;
+  }
+  return purify;
+}
+
+/**
+ * Returns a detached <body> holding the cleaned story. Without DOMPurify (blocked or failed to
+ * load) the story is shown as plain text rather than as unchecked HTML.
+ */
+function sanitizeStoryHtml(html) {
+  const purify = storyPurifier();
+  if (purify) return purify.sanitize(html, STORY_PURIFY_CONFIG);
+  const text = new DOMParser().parseFromString(html, "text/html").body.textContent || "";
+  const body = document.implementation.createHTMLDocument("").body;
+  for (const line of text.split(/\n+/).map((l) => l.trim()).filter(Boolean)) {
+    const p = body.ownerDocument.createElement("p");
+    p.textContent = line;
+    body.appendChild(p);
+  }
+  return body;
 }
 
 function formatStoryCopy(html) {
   const source = String(html || "");
   if (!source.trim()) return "";
-  const doc = new DOMParser().parseFromString(source, "text/html");
-  sanitizeStoryDocument(doc);
-  globalThis.NaMeMedia?.optimizeImages(doc.body, { width: 1200, sizes: "(max-width: 760px) 100vw, 760px" });
-  const lines = storyLines(doc.body);
-  if (!lines.some((line) => parseCreditLine(line))) return doc.body.innerHTML.trim();
+  const body = sanitizeStoryHtml(source);
+  globalThis.NaMeMedia?.optimizeImages(body, { width: 1200, sizes: "(max-width: 760px) 100vw, 760px" });
+  const lines = storyLines(body);
+  if (!lines.some((line) => parseCreditLine(line))) return body.innerHTML.trim();
 
   const parts = [];
   let credits = [];

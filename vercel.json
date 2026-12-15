@@ -28,7 +28,7 @@
         },
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.108.1/ https://challenges.cloudflare.com https://www.instagram.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://qmrjeljynsywqfisxygj.supabase.co; media-src 'self' blob: https://qmrjeljynsywqfisxygj.supabase.co; connect-src 'self' https://qmrjeljynsywqfisxygj.supabase.co; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.instagram.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.108.1/ https://cdn.jsdelivr.net/npm/dompurify@3.5.1/ https://challenges.cloudflare.com https://www.instagram.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://qmrjeljynsywqfisxygj.supabase.co; media-src 'self' blob: https://qmrjeljynsywqfisxygj.supabase.co; connect-src 'self' https://qmrjeljynsywqfisxygj.supabase.co; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.instagram.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
         },
         {
           "key": "Permissions-Policy",

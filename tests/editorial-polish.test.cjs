@@ -105,6 +105,7 @@ test("category folders lead with photographs", async () => {
 test("dense credits become role and name rows without touching prose", async () => {
   const dom = await page("post.html", "post.html?slug=beauty-obsession");
   const w = dom.window;
+  w.eval(fs.readFileSync(require.resolve("dompurify/dist/purify.min.js"), "utf8"));
   evaluate(w, "post.js");
   const format = w.NaMeStoryCopy.formatStoryCopy;
   const credits = `

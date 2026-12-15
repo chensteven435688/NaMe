@@ -6,8 +6,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
+const crypto = require('node:crypto');
+
 const root = path.resolve(__dirname, '..');
 const source = (name) => fs.readFileSync(path.join(root, name), 'utf8');
+// The exact DOMPurify build post.html loads (pinned in package.json, SRI-checked below).
+const purifyPath = require.resolve('dompurify/dist/purify.min.js');
+const PURIFY = ['__purify__'];
 
 // Scripts are evaluated after the empty test page has loaded, so their page-boot handlers
 // (DOMContentLoaded) never run against missing markup; only the functions under test are used.
@@ -16,7 +21,10 @@ async function load(url, files) {
   const w = dom.window;
   if (w.document.readyState !== 'complete') await new Promise((resolve) => w.addEventListener('load', resolve));
   w.eval(source('i18n.js') + '\nwindow.NaMeI18n = NaMeI18n;');
-  for (const [file, expose] of files) w.eval(source(file) + (expose ? `\nwindow.${expose} = ${expose};` : ''));
+  for (const [file, expose] of files) {
+    if (file === PURIFY[0]) { w.eval(fs.readFileSync(purifyPath, 'utf8')); continue; }
+    w.eval(source(file) + (expose ? `\nwindow.${expose} = ${expose};` : ''));
+  }
   return w;
 }
 
@@ -42,8 +50,11 @@ test('?return= never sends the user to another site', async () => {
   }
 });
 
+const storyPage = (withPurify = true) => load('https://name.example/post.html?slug=x',
+  [...(withPurify ? [PURIFY] : []), ['base.js'], ['auth.js', 'NaMeAuth'], ['post.js']]);
+
 test('story HTML keeps formatting but drops script-capable markup', async () => {
-  const w = await load('https://name.example/post.html?slug=x', [['base.js'], ['auth.js', 'NaMeAuth'], ['post.js']]);
+  const w = await storyPage();
   const html = w.formatStoryCopy([
     '<p>Hello <strong>world</strong> <a href="https://ok.example/" target="_blank">ok</a></p>',
     '<img src="x" onerror="alert(1)">',
@@ -64,6 +75,61 @@ test('story HTML keeps formatting but drops script-capable markup', async () => 
       assert.ok(!/script:/i.test(attr.value.replace(/\s/g, '')), `${el.tagName} kept ${attr.name}=${attr.value}`);
     }
   }
+});
+
+test('story HTML: known mutation-XSS and scheme-trick payloads stay inert', async () => {
+  const w = await storyPage();
+  for (const payload of [
+    '<math><mtext><table><mglyph><style><img src=x onerror=alert(1)>',
+    '<noscript><p title="</noscript><img src=x onerror=alert(1)>">',
+    '<svg><style><img src=x onerror=alert(1)></style></svg>',
+    '<form><math><mtext></form><form><mglyph><svg><mtext><style><path id="</style><img onerror=alert(1) src>">',
+    '<a href=" &#14;javascript:alert(1)">x</a>',
+    '<img srcset="https://ok.example/a.jpg 1x, javascript:alert(1) 2x">',
+    '<a href="data:text/html,<script>alert(1)</script>">d</a>',
+  ]) {
+    const doc = new w.DOMParser().parseFromString(w.formatStoryCopy(payload), 'text/html');
+    assert.equal(doc.querySelectorAll('svg, math, style, form, noscript, script').length, 0, payload);
+    for (const el of doc.querySelectorAll('*')) {
+      for (const attr of el.attributes) {
+        assert.ok(!/^on/i.test(attr.name), `${payload}: ${el.tagName} kept ${attr.name}`);
+        assert.ok(!/(script|data):/i.test(attr.value.replace(/[\s\u0000-\u001f]/g, '')), `${payload}: kept ${attr.name}=${attr.value}`);
+      }
+    }
+  }
+});
+
+test('story HTML keeps styling, figures and safe links; drops other targets and schemes', async () => {
+  const w = await storyPage();
+  const doc = new w.DOMParser().parseFromString(w.formatStoryCopy([
+    '<a href="https://ok.example/" target="top">t</a><a href="tel:123">tel</a>',
+    '<p style="color:red">styled</p><figure class="post__figure"><img src="https://ok.example/b.jpg" alt="b"></figure>',
+  ].join('')), 'text/html');
+  assert.equal(doc.querySelector('a[target]'), null, 'non-_blank target removed');
+  assert.equal(doc.querySelector('a[href^="tel:"]'), null, 'only http(s), relative and mailto links');
+  assert.equal(doc.querySelector('p[style]').getAttribute('style'), 'color:red');
+  assert.ok(doc.querySelector('figure.post__figure img[src^="https://ok.example/b.jpg"]'));
+});
+
+test('without DOMPurify (blocked or failed SRI) a story is shown as plain text, never raw HTML', async () => {
+  const w = await storyPage(false);
+  const html = w.formatStoryCopy('<p>Hello <strong>world</strong></p><img src=x onerror=alert(1)><script>alert(2)</script>');
+  const doc = new w.DOMParser().parseFromString(html, 'text/html');
+  assert.equal(doc.querySelectorAll('img, script, strong').length, 0);
+  assert.match(doc.body.textContent, /Hello world/);
+});
+
+test('post.html pins DOMPurify 3.5.1 with an SRI hash matching the npm package file', () => {
+  const html = source('post.html');
+  const tag = html.match(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/dompurify@([\d.]+)\/dist\/purify\.min\.js" integrity="(sha384-[^"]+)" crossorigin="anonymous"><\/script>/);
+  assert.ok(tag, 'pinned DOMPurify script tag with integrity');
+  const pkg = JSON.parse(source('package.json'));
+  assert.equal(tag[1], pkg.devDependencies.dompurify, 'post.html and package.json pin the same version');
+  const installed = JSON.parse(fs.readFileSync(path.join(path.dirname(purifyPath), '..', 'package.json'), 'utf8'));
+  assert.equal(installed.version, tag[1]);
+  const sri = `sha384-${crypto.createHash('sha384').update(fs.readFileSync(purifyPath)).digest('base64')}`;
+  assert.equal(tag[2], sri, 'SRI hash is the hash of the npm package file');
+  assert.ok(html.indexOf('dompurify@') < html.indexOf('src="post.js"'), 'DOMPurify loads before post.js');
 });
 
 test('media URL helpers reject control-character scheme tricks', async () => {
