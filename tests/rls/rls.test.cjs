@@ -28,6 +28,7 @@ const HARDENING = [
   'migration-admin-mfa.sql',
   'migration-rate-limits.sql',
   'migration-comment-integrity.sql',
+  'migration-profile-fields.sql',
 ];
 
 const MIGRATIONS = [
@@ -193,6 +194,36 @@ t('member A can edit own profile text; not role, email, or B\'s profile', () => 
     `select display_name from public.profiles where id = '${B}';`);
   assert.deepEqual(lines(r), ['Member B']);
   assert.equal(lines(as(ADMIN, `select role from public.profiles where id = '${A}';`))[0], 'member');
+});
+
+const AVATARS = 'https://qmrjeljynsywqfisxygj.supabase.co/storage/v1/object/public/avatars/';
+
+t2('members cannot change their own join date; the row is unchanged', () => {
+  const before = must(`select created_at from public.profiles where id = '${A}';`);
+  denied(as(A, `update public.profiles set created_at = '2001-01-01' where id = '${A}';`));
+  assert.equal(must(`select created_at from public.profiles where id = '${A}';`), before);
+});
+
+t('members can set an avatar from their own folder, or clear it', () => {
+  assert.deepEqual(lines(as(A, `update public.profiles set avatar_url = '${AVATARS}${A}/avatar.webp?v=1734200000000' where id = '${A}' returning avatar_url is not null;
+    update public.profiles set avatar_url = null where id = '${A}' returning avatar_url is null;`)), ['t', 't']);
+});
+
+t2('avatar_url must be a file in the member\'s own avatars folder; the row is unchanged', () => {
+  for (const bad of [
+    `${AVATARS}${B}/avatar.jpg`,
+    `${AVATARS}${A}/../${B}/avatar.jpg`,
+    'https://evil.example/pixel.gif',
+    `${AVATARS}${A}/avatar.jpg#x`,
+    `${AVATARS}${A}/avatar.jpg?v=1&track=me`,
+    'javascript:alert(1)',
+    `https://qmrjeljynsywqfisxygj.supabase.co/storage/v1/object/public/community-images/${A}/x.jpg`,
+  ]) {
+    denied(as(A, `update public.profiles set avatar_url = '${bad}' where id = '${A}';`), '23514');
+  }
+  // Admins are held to the same rule (the URL is shown to everyone).
+  denied(as(ADMIN, `update public.profiles set avatar_url = 'https://evil.example/x.gif' where id = '${A}';`), '23514');
+  assert.equal(must(`select coalesce(avatar_url, 'none') from public.profiles where id = '${A}';`), 'none');
 });
 
 // ─── Posts (intentionally public; admin-only writes) ───
