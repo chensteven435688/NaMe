@@ -67,7 +67,7 @@ async function setup({ role = 'admin' } = {}) {
   };
   const sb = {
     from,
-    rpc: async () => ({ data: [], error: null }),
+    rpc: async (name) => ({ data: name === 'my_role' ? role : [], error: null }),
     auth: {
       signInWithPassword: async () => ({ data: { session: { user: { id: OWNER, email: 'a@example.test' } } }, error: null }),
       getUser: async () => ({ data: { user: null } }),
