@@ -548,6 +548,29 @@ const NaMeAuth = (function () {
     if (error) throw new Error(isCaptchaError(error) ? authT("authCaptchaFailed") : error.message);
   }
 
+  /**
+   * Emails a password-reset link (to auth/callback.html). Supabase answers the same for unknown
+   * addresses, and so does this function: only CAPTCHA and rate-limit problems are reported, so the
+   * form never reveals whether an email has an account.
+   */
+  async function requestPasswordReset(email, { captchaTarget } = {}) {
+    const cleaned = String(email || "").trim();
+    if (!cleaned) throw new Error(authT("authResendNeedEmail"));
+    if (!useSupabase()) throw new Error(authT("authResetUnavailable"));
+    const sb = supabase();
+    const captchaToken = await captchaTokenFor(captchaTarget);
+    const { error } = await sb.auth.resetPasswordForEmail(cleaned, {
+      redirectTo: getAuthRedirectUrl(),
+      captchaToken,
+    });
+    if (!error) return;
+    if (isCaptchaError(error)) throw new Error(authT("authCaptchaFailed"));
+    if (error.status === 429 || /rate limit/i.test(error.message || "")) {
+      throw new Error(authT("authResetRateLimited"));
+    }
+    console.warn("NaMe: password reset request failed", error.code || error.status);
+  }
+
   function mapSignUpError(error) {
     const msg = error?.message || "Registration failed. Please try again.";
     if (isCaptchaError(error)) {
@@ -3391,6 +3414,9 @@ const NaMeAuth = (function () {
     login,
     logout,
     resendConfirmationEmail,
+    requestPasswordReset,
+    showAuthMessage,
+    clearAuthMessage,
     onChange,
     isAdmin,
     isLoggedIn,

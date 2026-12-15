@@ -43,6 +43,17 @@
             <input type="password" name="loginPassword" data-login-password autocomplete="current-password" required />
           </label>
           <button type="submit" class="btn btn--primary btn--luxury" data-i18n="authLoginBtn">Login</button>
+          <p class="auth-resend"><button type="button" class="auth-resend__btn" data-auth-forgot data-i18n="authForgotLink">Forgot password?</button></p>
+        </form>
+
+        <form id="auth-reset-form" class="auth-form auth-form--luxury is-hidden" data-auth-panel="reset" autocomplete="on">
+          <p class="auth-page__subtitle" data-i18n="authResetIntro">Enter your account email and we'll send you a link to choose a new password.</p>
+          <label class="auth-field">
+            <span data-i18n="authEmail">Email</span>
+            <input type="email" name="resetEmail" data-reset-email autocomplete="email" required />
+          </label>
+          <button type="submit" class="btn btn--primary btn--luxury" data-i18n="authResetSend">Send reset link</button>
+          <p class="auth-resend"><button type="button" class="auth-resend__btn" data-auth-reset-back data-i18n="authResetBack">Back to login</button></p>
         </form>
 
         <form id="auth-register-form" class="auth-form auth-form--luxury is-hidden" data-auth-panel="register" autocomplete="on">
