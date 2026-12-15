@@ -578,5 +578,10 @@
   "adminMfaVerifyBtn": "확인",
   "adminMfaCodeInvalid": "코드가 올바르지 않습니다. 앱을 확인하고 현재 6자리 코드를 입력하세요.",
   "adminMfaFailed": "2단계 인증에 실패했습니다. 다시 시도하세요.",
-  "adminMfaUnavailable": "지금은 2단계 인증을 사용할 수 없습니다. 페이지를 새로고침하세요. 계속되면 Supabase에서 TOTP가 켜져 있는지 확인하세요."
+  "adminMfaUnavailable": "지금은 2단계 인증을 사용할 수 없습니다. 페이지를 새로고침하세요. 계속되면 Supabase에서 TOTP가 켜져 있는지 확인하세요.",
+  "actionRateLimited": "지금 너무 자주 시도하고 있습니다. 몇 분 후에 다시 시도하세요.",
+  "newsletterRateLimited": "이 연결에서 가입 시도가 너무 많습니다. 1시간 후에 다시 시도하세요.",
+  "newsletterUnavailable": "지금은 뉴스레터 구독을 사용할 수 없습니다. 나중에 다시 시도하세요.",
+  "newsletterInvalidEmail": "올바른 이메일 주소를 입력하세요.",
+  "newsletterNeedEmail": "이메일 주소를 입력하세요."
 }

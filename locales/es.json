@@ -578,5 +578,10 @@
   "adminMfaVerifyBtn": "Verificar",
   "adminMfaCodeInvalid": "Ese código no ha funcionado. Revisa tu app e introduce el código de 6 dígitos actual.",
   "adminMfaFailed": "No se pudo completar el inicio de sesión en dos pasos. Inténtalo de nuevo.",
-  "adminMfaUnavailable": "El inicio de sesión en dos pasos no está disponible ahora. Recarga la página; si sigue pasando, comprueba que TOTP esté activado en Supabase."
+  "adminMfaUnavailable": "El inicio de sesión en dos pasos no está disponible ahora. Recarga la página; si sigue pasando, comprueba que TOTP esté activado en Supabase.",
+  "actionRateLimited": "Estás haciendo esto demasiadas veces. Espera unos minutos e inténtalo de nuevo.",
+  "newsletterRateLimited": "Demasiadas suscripciones desde tu conexión. Inténtalo de nuevo en una hora.",
+  "newsletterUnavailable": "La suscripción al boletín no está disponible ahora. Inténtalo más tarde.",
+  "newsletterInvalidEmail": "Introduce una dirección de correo válida.",
+  "newsletterNeedEmail": "Introduce una dirección de correo."
 }
