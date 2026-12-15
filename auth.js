@@ -3360,6 +3360,7 @@ const NaMeAuth = (function () {
 
   return {
     refresh,
+    usesSupabase: useSupabase,
     register,
     login,
     logout,

@@ -568,5 +568,15 @@
   "naCommentsShort": "comentarios",
   "naOnStory": "En",
   "naReplyOnStory": "Responder en la historia",
-  "naInvalidImageUrl": "URL de imagen no válida"
+  "naInvalidImageUrl": "URL de imagen no válida",
+  "adminMfaTitle": "Inicio de sesión en dos pasos",
+  "adminMfaEnrollIntro": "Las cuentas de administrador necesitan un código de una app de autenticación. Escanea este código QR con una app como Google Authenticator, 1Password o Authy y escribe el código de 6 dígitos que muestre.",
+  "adminMfaSecretLabel": "¿No puedes escanearlo? Introduce esta clave:",
+  "adminMfaBackupTip": "Añade ahora el mismo código QR a un segundo dispositivo o a tu gestor de contraseñas, para que perder el teléfono no te deje fuera.",
+  "adminMfaVerifyIntro": "Introduce el código de 6 dígitos de tu app de autenticación.",
+  "adminMfaCodeLabel": "Código de 6 dígitos",
+  "adminMfaVerifyBtn": "Verificar",
+  "adminMfaCodeInvalid": "Ese código no ha funcionado. Revisa tu app e introduce el código de 6 dígitos actual.",
+  "adminMfaFailed": "No se pudo completar el inicio de sesión en dos pasos. Inténtalo de nuevo.",
+  "adminMfaUnavailable": "El inicio de sesión en dos pasos no está disponible ahora. Recarga la página; si sigue pasando, comprueba que TOTP esté activado en Supabase."
 }

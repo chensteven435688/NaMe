@@ -568,5 +568,15 @@
   "naCommentsShort": "件のコメント",
   "naOnStory": "記事:",
   "naReplyOnStory": "記事で返信",
-  "naInvalidImageUrl": "無効な画像URL"
+  "naInvalidImageUrl": "無効な画像URL",
+  "adminMfaTitle": "2段階認証",
+  "adminMfaEnrollIntro": "管理者アカウントには認証アプリのコードが必要です。Google Authenticator、1Password、Authy などのアプリでこの QR コードを読み取り、表示された6桁のコードを入力してください。",
+  "adminMfaSecretLabel": "読み取れない場合は、このキーを入力してください：",
+  "adminMfaBackupTip": "スマートフォンを紛失しても締め出されないよう、同じ QR コードを今のうちに別の端末やパスワードマネージャーにも追加してください。",
+  "adminMfaVerifyIntro": "認証アプリの6桁のコードを入力してください。",
+  "adminMfaCodeLabel": "6桁のコード",
+  "adminMfaVerifyBtn": "確認",
+  "adminMfaCodeInvalid": "コードが正しくありません。アプリを確認し、現在の6桁のコードを入力してください。",
+  "adminMfaFailed": "2段階認証に失敗しました。もう一度お試しください。",
+  "adminMfaUnavailable": "現在2段階認証を利用できません。ページを再読み込みしてください。解決しない場合は Supabase で TOTP が有効か確認してください。"
 }

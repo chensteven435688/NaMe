@@ -568,5 +568,15 @@
   "naCommentsShort": "commentaires",
   "naOnStory": "Sur",
   "naReplyOnStory": "Répondre sur l'article",
-  "naInvalidImageUrl": "URL d'image invalide"
+  "naInvalidImageUrl": "URL d'image invalide",
+  "adminMfaTitle": "Connexion à deux facteurs",
+  "adminMfaEnrollIntro": "Les comptes admin nécessitent un code d'une application d'authentification. Scannez ce QR code avec une application comme Google Authenticator, 1Password ou Authy, puis saisissez le code à 6 chiffres affiché.",
+  "adminMfaSecretLabel": "Impossible de le scanner ? Saisissez plutôt cette clé :",
+  "adminMfaBackupTip": "Ajoutez dès maintenant ce même QR code sur un second appareil ou dans votre gestionnaire de mots de passe, pour ne pas être bloqué si vous perdez votre téléphone.",
+  "adminMfaVerifyIntro": "Saisissez le code à 6 chiffres de votre application d'authentification.",
+  "adminMfaCodeLabel": "Code à 6 chiffres",
+  "adminMfaVerifyBtn": "Vérifier",
+  "adminMfaCodeInvalid": "Ce code n'a pas fonctionné. Vérifiez votre application et saisissez le code à 6 chiffres actuel.",
+  "adminMfaFailed": "La connexion à deux facteurs a échoué. Veuillez réessayer.",
+  "adminMfaUnavailable": "La connexion à deux facteurs est indisponible pour le moment. Rechargez la page ; si cela persiste, vérifiez que TOTP est activé dans Supabase."
 }

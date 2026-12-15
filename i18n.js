@@ -576,7 +576,17 @@ const NaMeI18n = (function () {
       "naCommentsShort": "comments",
       "naOnStory": "On",
       "naReplyOnStory": "Reply on story",
-      "naInvalidImageUrl": "Invalid image URL"
+      "naInvalidImageUrl": "Invalid image URL",
+      "adminMfaTitle": "Two-factor sign-in",
+      "adminMfaEnrollIntro": "Admin accounts need a code from an authenticator app. Scan this QR code with an app such as Google Authenticator, 1Password or Authy, then enter the 6-digit code it shows.",
+      "adminMfaSecretLabel": "Can't scan it? Enter this key instead:",
+      "adminMfaBackupTip": "Add the same QR code to a second device or your password manager now, so losing your phone does not lock you out.",
+      "adminMfaVerifyIntro": "Enter the 6-digit code from your authenticator app.",
+      "adminMfaCodeLabel": "6-digit code",
+      "adminMfaVerifyBtn": "Verify",
+      "adminMfaCodeInvalid": "That code didn't work. Check your app and enter the current 6-digit code.",
+      "adminMfaFailed": "Two-factor sign-in failed. Please try again.",
+      "adminMfaUnavailable": "Two-factor sign-in is unavailable right now. Reload the page; if it keeps happening, check that TOTP is enabled in Supabase."
     },
     "ko": {
       "pageTitle": "NaMe Magazine — Before the Name",
@@ -1148,7 +1158,17 @@ const NaMeI18n = (function () {
       "naCommentsShort": "댓글",
       "naOnStory": "스토리:",
       "naReplyOnStory": "스토리에서 답글",
-      "naInvalidImageUrl": "잘못된 이미지 URL"
+      "naInvalidImageUrl": "잘못된 이미지 URL",
+      "adminMfaTitle": "2단계 인증",
+      "adminMfaEnrollIntro": "관리자 계정에는 인증 앱의 코드가 필요합니다. Google Authenticator, 1Password, Authy 같은 앱으로 이 QR 코드를 스캔한 다음 표시되는 6자리 코드를 입력하세요.",
+      "adminMfaSecretLabel": "스캔할 수 없나요? 대신 이 키를 입력하세요:",
+      "adminMfaBackupTip": "휴대폰을 잃어버려도 잠기지 않도록 지금 같은 QR 코드를 두 번째 기기나 비밀번호 관리자에도 추가하세요.",
+      "adminMfaVerifyIntro": "인증 앱에 표시된 6자리 코드를 입력하세요.",
+      "adminMfaCodeLabel": "6자리 코드",
+      "adminMfaVerifyBtn": "확인",
+      "adminMfaCodeInvalid": "코드가 올바르지 않습니다. 앱을 확인하고 현재 6자리 코드를 입력하세요.",
+      "adminMfaFailed": "2단계 인증에 실패했습니다. 다시 시도하세요.",
+      "adminMfaUnavailable": "지금은 2단계 인증을 사용할 수 없습니다. 페이지를 새로고침하세요. 계속되면 Supabase에서 TOTP가 켜져 있는지 확인하세요."
     },
     "it": {
       "pageTitle": "NaMe Magazine — Moda, Editoriale & Film",
@@ -1720,7 +1740,17 @@ const NaMeI18n = (function () {
       "naCommentsShort": "commenti",
       "naOnStory": "Su",
       "naReplyOnStory": "Rispondi nella storia",
-      "naInvalidImageUrl": "URL immagine non valido"
+      "naInvalidImageUrl": "URL immagine non valido",
+      "adminMfaTitle": "Accesso a due fattori",
+      "adminMfaEnrollIntro": "Gli account admin richiedono un codice da un'app di autenticazione. Scansiona questo codice QR con un'app come Google Authenticator, 1Password o Authy, poi inserisci il codice a 6 cifre mostrato.",
+      "adminMfaSecretLabel": "Non riesci a scansionarlo? Inserisci invece questa chiave:",
+      "adminMfaBackupTip": "Aggiungi ora lo stesso codice QR a un secondo dispositivo o al tuo gestore di password, così perdere il telefono non ti chiuderà fuori.",
+      "adminMfaVerifyIntro": "Inserisci il codice a 6 cifre dalla tua app di autenticazione.",
+      "adminMfaCodeLabel": "Codice a 6 cifre",
+      "adminMfaVerifyBtn": "Verifica",
+      "adminMfaCodeInvalid": "Il codice non è valido. Controlla l'app e inserisci il codice a 6 cifre attuale.",
+      "adminMfaFailed": "Accesso a due fattori non riuscito. Riprova.",
+      "adminMfaUnavailable": "L'accesso a due fattori non è disponibile ora. Ricarica la pagina; se continua, verifica che TOTP sia attivo in Supabase."
     },
     "fr": {
       "pageTitle": "NaMe Magazine — Mode, Éditorial & Film",
@@ -2292,7 +2322,17 @@ const NaMeI18n = (function () {
       "naCommentsShort": "commentaires",
       "naOnStory": "Sur",
       "naReplyOnStory": "Répondre sur l'article",
-      "naInvalidImageUrl": "URL d'image invalide"
+      "naInvalidImageUrl": "URL d'image invalide",
+      "adminMfaTitle": "Connexion à deux facteurs",
+      "adminMfaEnrollIntro": "Les comptes admin nécessitent un code d'une application d'authentification. Scannez ce QR code avec une application comme Google Authenticator, 1Password ou Authy, puis saisissez le code à 6 chiffres affiché.",
+      "adminMfaSecretLabel": "Impossible de le scanner ? Saisissez plutôt cette clé :",
+      "adminMfaBackupTip": "Ajoutez dès maintenant ce même QR code sur un second appareil ou dans votre gestionnaire de mots de passe, pour ne pas être bloqué si vous perdez votre téléphone.",
+      "adminMfaVerifyIntro": "Saisissez le code à 6 chiffres de votre application d'authentification.",
+      "adminMfaCodeLabel": "Code à 6 chiffres",
+      "adminMfaVerifyBtn": "Vérifier",
+      "adminMfaCodeInvalid": "Ce code n'a pas fonctionné. Vérifiez votre application et saisissez le code à 6 chiffres actuel.",
+      "adminMfaFailed": "La connexion à deux facteurs a échoué. Veuillez réessayer.",
+      "adminMfaUnavailable": "La connexion à deux facteurs est indisponible pour le moment. Rechargez la page ; si cela persiste, vérifiez que TOTP est activé dans Supabase."
     },
     "es": {
       "pageTitle": "NaMe Magazine — Moda, Editorial y Cine",
@@ -2864,7 +2904,17 @@ const NaMeI18n = (function () {
       "naCommentsShort": "comentarios",
       "naOnStory": "En",
       "naReplyOnStory": "Responder en la historia",
-      "naInvalidImageUrl": "URL de imagen no válida"
+      "naInvalidImageUrl": "URL de imagen no válida",
+      "adminMfaTitle": "Inicio de sesión en dos pasos",
+      "adminMfaEnrollIntro": "Las cuentas de administrador necesitan un código de una app de autenticación. Escanea este código QR con una app como Google Authenticator, 1Password o Authy y escribe el código de 6 dígitos que muestre.",
+      "adminMfaSecretLabel": "¿No puedes escanearlo? Introduce esta clave:",
+      "adminMfaBackupTip": "Añade ahora el mismo código QR a un segundo dispositivo o a tu gestor de contraseñas, para que perder el teléfono no te deje fuera.",
+      "adminMfaVerifyIntro": "Introduce el código de 6 dígitos de tu app de autenticación.",
+      "adminMfaCodeLabel": "Código de 6 dígitos",
+      "adminMfaVerifyBtn": "Verificar",
+      "adminMfaCodeInvalid": "Ese código no ha funcionado. Revisa tu app e introduce el código de 6 dígitos actual.",
+      "adminMfaFailed": "No se pudo completar el inicio de sesión en dos pasos. Inténtalo de nuevo.",
+      "adminMfaUnavailable": "El inicio de sesión en dos pasos no está disponible ahora. Recarga la página; si sigue pasando, comprueba que TOTP esté activado en Supabase."
     },
     "ja": {
       "pageTitle": "NaMe Magazine — Before the Name",
@@ -3436,7 +3486,17 @@ const NaMeI18n = (function () {
       "naCommentsShort": "件のコメント",
       "naOnStory": "記事:",
       "naReplyOnStory": "記事で返信",
-      "naInvalidImageUrl": "無効な画像URL"
+      "naInvalidImageUrl": "無効な画像URL",
+      "adminMfaTitle": "2段階認証",
+      "adminMfaEnrollIntro": "管理者アカウントには認証アプリのコードが必要です。Google Authenticator、1Password、Authy などのアプリでこの QR コードを読み取り、表示された6桁のコードを入力してください。",
+      "adminMfaSecretLabel": "読み取れない場合は、このキーを入力してください：",
+      "adminMfaBackupTip": "スマートフォンを紛失しても締め出されないよう、同じ QR コードを今のうちに別の端末やパスワードマネージャーにも追加してください。",
+      "adminMfaVerifyIntro": "認証アプリの6桁のコードを入力してください。",
+      "adminMfaCodeLabel": "6桁のコード",
+      "adminMfaVerifyBtn": "確認",
+      "adminMfaCodeInvalid": "コードが正しくありません。アプリを確認し、現在の6桁のコードを入力してください。",
+      "adminMfaFailed": "2段階認証に失敗しました。もう一度お試しください。",
+      "adminMfaUnavailable": "現在2段階認証を利用できません。ページを再読み込みしてください。解決しない場合は Supabase で TOTP が有効か確認してください。"
     },
     "zh-Hans": {
       "pageTitle": "NaMe Magazine — Before the Name",
@@ -4008,7 +4068,17 @@ const NaMeI18n = (function () {
       "naCommentsShort": "条评论",
       "naOnStory": "来自",
       "naReplyOnStory": "在故事中回复",
-      "naInvalidImageUrl": "图片网址无效"
+      "naInvalidImageUrl": "图片网址无效",
+      "adminMfaTitle": "两步验证登录",
+      "adminMfaEnrollIntro": "管理员账号需要验证器应用生成的验证码。请用 Google Authenticator、1Password 或 Authy 等应用扫描此二维码，然后输入显示的 6 位验证码。",
+      "adminMfaSecretLabel": "无法扫描？请改为输入此密钥：",
+      "adminMfaBackupTip": "请现在就把同一个二维码添加到第二台设备或密码管理器中，这样丢失手机也不会被锁在外面。",
+      "adminMfaVerifyIntro": "请输入验证器应用中的 6 位验证码。",
+      "adminMfaCodeLabel": "6 位验证码",
+      "adminMfaVerifyBtn": "验证",
+      "adminMfaCodeInvalid": "验证码无效。请检查应用并输入当前的 6 位验证码。",
+      "adminMfaFailed": "两步验证失败，请重试。",
+      "adminMfaUnavailable": "两步验证暂时不可用。请刷新页面；如果仍然如此，请检查 Supabase 中是否已启用 TOTP。"
     },
     "zh-Hant": {
       "pageTitle": "NaMe Magazine — Before the Name",
@@ -4580,7 +4650,17 @@ const NaMeI18n = (function () {
       "naCommentsShort": "則留言",
       "naOnStory": "來自",
       "naReplyOnStory": "在故事中回覆",
-      "naInvalidImageUrl": "圖片網址無效"
+      "naInvalidImageUrl": "圖片網址無效",
+      "adminMfaTitle": "兩步驟驗證登入",
+      "adminMfaEnrollIntro": "管理員帳號需要驗證器應用程式產生的驗證碼。請用 Google Authenticator、1Password 或 Authy 等應用程式掃描此 QR 碼，然後輸入顯示的 6 位數驗證碼。",
+      "adminMfaSecretLabel": "無法掃描？請改為輸入此金鑰：",
+      "adminMfaBackupTip": "請現在就把同一個 QR 碼加入第二台裝置或密碼管理工具，這樣遺失手機也不會被鎖在外面。",
+      "adminMfaVerifyIntro": "請輸入驗證器應用程式中的 6 位數驗證碼。",
+      "adminMfaCodeLabel": "6 位數驗證碼",
+      "adminMfaVerifyBtn": "驗證",
+      "adminMfaCodeInvalid": "驗證碼無效。請檢查應用程式並輸入目前的 6 位數驗證碼。",
+      "adminMfaFailed": "兩步驟驗證失敗，請再試一次。",
+      "adminMfaUnavailable": "兩步驟驗證暫時無法使用。請重新整理頁面；若仍然如此，請檢查 Supabase 是否已啟用 TOTP。"
     }
   };
 
